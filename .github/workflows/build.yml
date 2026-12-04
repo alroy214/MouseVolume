@@ -7,22 +7,26 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Ensure Android SDK packages
+      - name: Verify runner Android SDK
         shell: bash
         run: |
-          echo "Using runner Android SDK: $ANDROID_HOME"
-          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle --no-daemon :app:assembleDebug
+      - name: Build all three debug variants
+        run: gradle --no-daemon :app:assembleCombinedDebug :app:assembleUpDebug :app:assembleDownDebug :app:lintDebug
+      - name: Verify APK signatures and manifests
+        run: python3 .github/scripts/verify-apks.py
       - uses: actions/upload-artifact@v4
         with:
           name: MouseVolume-debug-apks
