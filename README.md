@@ -13,7 +13,10 @@ Use JDK 17, Android SDK Platform 35, Gradle 8.9. In Android Studio open this dir
 3. If the Samsung picker collapses the combined app into one entry, uninstall the combined variant and install `upDebug` and `downDebug`. These have distinct package IDs (`dev.mousevolume.up` and `dev.mousevolume.down`), distinct application labels, and identical shared code. APKs are in app/build/outputs/apk/up/debug and down/debug. No code changes needed.
 4. Test rapid presses, holding the button, and whether the foreground window stays in focus. The app does not implement auto-repeat; it changes volume once per launch. Samsung/Multi Control may suppress repeated launches or may not forward mouse buttons at all. Windows-side Synapse macro behavior is not implemented or guaranteed by this app.
 
-Device behavior is not yet verified. The project targets API 35 and is intended to run on newer Android versions as well, subject to OEM behavior.
+Tablet operation was confirmed by the user on version 1.0. Windows-side Razer/Synapse macro behavior remains unresolved. The project targets API 35 and is intended to run on newer Android versions as well, subject to OEM behavior.
+
+## Releases
+After a successful main-branch CI build, the release workflow reads the version from that exact commit, downloads that build's artifacts, verifies all three APKs again, and publishes their individual files. Uploads are checked by size and SHA-256 before the draft release is published. Existing published versions are left unchanged. Debug APK releases are marked as prereleases.
 
 ## License
 MIT. See [LICENSE](LICENSE).

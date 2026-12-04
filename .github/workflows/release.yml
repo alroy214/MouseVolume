@@ -1,0 +1,91 @@
+name: Publish verified debug APKs
+on:
+  workflow_run:
+    workflows: [Build debug APKs]
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-debug-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Read version from the verified source
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"/\1/p' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+      - name: Download artifacts from this successful build
+        uses: actions/download-artifact@v4
+        with:
+          name: MouseVolume-debug-apks
+          path: app/build/outputs/apk
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify downloaded APKs again
+        run: python3 .github/scripts/verify-apks.py
+      - name: Stage exactly three APK assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          for variant in combined up down; do
+            cp "app/build/outputs/apk/$variant/debug/app-$variant-debug.apk" release/
+          done
+          test "$(find app/build/outputs/apk -name '*.apk' | wc -l)" -eq 3
+      - name: Create, verify and publish release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/releases" --slurp > releases.json
+          state=$(python3 -c 'import json,os; r=[r for page in json.load(open("releases.json")) for r in page if r["tag_name"]==os.environ["TAG"]]; print("draft" if r and r[0]["draft"] else "published" if r else "new")')
+          if [ "$state" = published ]; then
+            echo "Release $TAG is already published; leaving its assets unchanged."
+            exit 0
+          fi
+          if [ "$state" = new ]; then
+            gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" > refs.json
+            tag_sha=$(python3 -c 'import json,os; refs=[r for r in json.load(open("refs.json")) if r["ref"]=="refs/tags/"+os.environ["TAG"]]; print(refs[0]["object"]["sha"] if refs else "")')
+            if [ -z "$tag_sha" ]; then
+              gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$BUILD_SHA"
+            else
+              test "$tag_sha" = "$BUILD_SHA"
+            fi
+            printf '%s\n' \
+              'Approved purple/blue Volume Down and cyan/blue Volume Up launcher icons. Volume control behavior is unchanged.' \
+              '' \
+              "Three debug APKs from verified CI build ${{ github.event.workflow_run.id }} at $BUILD_SHA." \
+              'Install the combined APK for both launcher entries, or the separate up and down APKs for distinct apps.' \
+              'Tablet operation was confirmed by the user on the previous version. Windows/Razer macro support remains unresolved.' > notes.md
+            gh release create "$TAG" --target "$BUILD_SHA" --title "MouseVolume $VERSION (debug)" --notes-file notes.md --draft --prerelease
+          fi
+          # A failed upload leaves a draft. Only retry a draft at this exact commit.
+          tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+          test "$tag_sha" = "$BUILD_SHA"
+          gh release upload "$TAG" release/*.apk --clobber
+          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '{assets: .assets}' > assets.json
+          python3 .github/scripts/verify-release-assets.py assets.json release
+          gh release edit "$TAG" --draft=false --prerelease

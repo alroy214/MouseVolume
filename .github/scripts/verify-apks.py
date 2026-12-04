@@ -2,6 +2,12 @@
 import os
 from pathlib import Path
 import subprocess
+import re
+import zipfile
+
+config = Path("app/build.gradle.kts").read_text()
+version_name = re.search(r'versionName = "([0-9.]+)"', config).group(1)
+version_code = re.search(r'versionCode = (\d+)', config).group(1)
 
 tools = Path(os.environ["ANDROID_HOME"]) / "build-tools" / "35.0.0"
 expected = {
@@ -17,6 +23,13 @@ for variant, (package, launchers, activities) in expected.items():
         return subprocess.check_output([str(tools / "aapt"), *args, str(apk)], text=True)
     badging = aapt("dump", "badging")
     assert f"package: name='{package}'" in badging, badging
+    assert f"versionCode='{version_code}'" in badging, badging
+    assert f"versionName='{version_name}'" in badging, badging
+    with zipfile.ZipFile(apk) as archive:
+        resources = archive.namelist()
+        for direction in ("up", "down"):
+            assert any(name.endswith(f"/ic_volume_{direction}.xml") for name in resources), resources
+            assert any(name.endswith(f"/ic_volume_{direction}_foreground.png") for name in resources), resources
     assert "sdkVersion:'26'" in badging and "targetSdkVersion:'35'" in badging, badging
     permissions = aapt("dump", "permissions")
     assert "android.permission.MODIFY_AUDIO_SETTINGS" in permissions, permissions
@@ -31,4 +44,4 @@ for variant, (package, launchers, activities) in expected.items():
     for component in ("service", "receiver", "provider", "activity-alias"):
         assert f"E: {component} " not in manifest, manifest
     print(f"VERIFIED {variant}: {package}, {launchers} launcher(s), signature valid, only MODIFY_AUDIO_SETTINGS")
-print("All three debug APKs verified. Samsung One UI 9 Multi Control behavior remains untested.")
+print(f"All three debug APKs verified at {version_name} ({version_code}). New APK device behavior is not tested by CI.")

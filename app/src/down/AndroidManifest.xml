@@ -1,9 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <application android:label="@string/volume_down" android:icon="@drawable/ic_down"
+    <application android:label="@string/volume_down" android:icon="@mipmap/ic_volume_down"
         tools:replace="android:label,android:icon">
         <activity android:name="dev.mousevolume.VolumeDownActivity"
-            android:exported="true" android:label="@string/volume_down" android:icon="@drawable/ic_down"
+            android:exported="true" android:label="@string/volume_down" android:icon="@mipmap/ic_volume_down"
             android:excludeFromRecents="true" android:noHistory="true"
             android:taskAffinity="${applicationId}.down">
             <intent-filter>
