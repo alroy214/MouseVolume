@@ -1,0 +1,35 @@
+name: Publish v1.0.0 debug APKs
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v1.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified APKs from successful build
+        shell: bash
+        run: |
+          gh run download 47442277667 --name MouseVolume-debug-apks --dir apks
+      - name: Publish individual APK assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          for variant in combined up down; do
+            mapfile -t matches < <(find apks -type f -name "app-$variant-debug.apk")
+            test "${#matches[@]}" -eq 1
+            cp "${matches[0]}" release/
+          done
+          gh release create v1.0.0 release/*.apk \
+            --target 6cbac282b81f4bace3cc4af13e98cb37daab0e61 \
+            --title "MouseVolume 1.0 (debug)" \
+            --notes "Debug APKs from verified CI build 47442277667. Install app-combined-debug.apk first. If Samsung's app picker shows only one entry, uninstall it and install app-up-debug.apk and app-down-debug.apk instead. APK build and manifests verified; behavior on Samsung Multi Control is not yet verified." \
+            --prerelease
