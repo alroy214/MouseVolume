@@ -86,6 +86,9 @@ jobs:
           tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
           test "$tag_sha" = "$BUILD_SHA"
           gh release upload "$TAG" release/*.apk --clobber
-          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '{assets: .assets}' > assets.json
+          # The tags endpoint excludes drafts. Resolve the draft by its ID.
+          gh api --paginate "repos/$GH_REPO/releases" --slurp > releases.json
+          release_id=$(python3 -c 'import json,os; r=[r for page in json.load(open("releases.json")) for r in page if r["tag_name"]==os.environ["TAG"] and r["draft"]]; assert len(r)==1; print(r[0]["id"])')
+          gh api "repos/$GH_REPO/releases/$release_id" --jq '{assets: .assets}' > assets.json
           python3 .github/scripts/verify-release-assets.py assets.json release
           gh release edit "$TAG" --draft=false --prerelease
