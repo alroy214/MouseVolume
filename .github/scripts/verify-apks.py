@@ -24,7 +24,7 @@ for variant, (package, launchers, activities) in expected.items():
     manifest = subprocess.check_output(
         [str(tools / "aapt"), "dump", "xmltree", str(apk), "AndroidManifest.xml"], text=True
     )
-    assert manifest.count("android.intent.category.LAUNCHER") == launchers, manifest
+    assert sum("android.intent.category.LAUNCHER" in line for line in manifest.splitlines()) == launchers, manifest
     assert manifest.count("E: activity ") == len(activities), manifest
     for activity in activities:
         assert f"dev.mousevolume.{activity}" in manifest, manifest
