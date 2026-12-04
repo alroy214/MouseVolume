@@ -24,7 +24,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build all three debug variants
-        run: gradle --no-daemon :app:assembleCombinedDebug :app:assembleUpDebug :app:assembleDownDebug :app:lintDebug
+        run: gradle --no-daemon :app:assembleCombinedDebug :app:assembleUpDebug :app:assembleDownDebug :app:lintCombinedDebug :app:lintUpDebug :app:lintDownDebug
       - name: Verify APK signatures and manifests
         run: python3 .github/scripts/verify-apks.py
       - uses: actions/upload-artifact@v4
