@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mouse Volume</string>
+    <string name="volume_up">Volume Up</string>
+    <string name="volume_down">Volume Down</string>
+</resources>
