@@ -39,9 +39,14 @@ for variant, (package, launchers, activities) in expected.items():
     assert f"versionName='{version_name}'" in badging, badging
     with zipfile.ZipFile(apk) as archive:
         resources = archive.namelist()
+        assert "resources.arsc" in resources, resources
+        assert any(name.startswith("res/") and name.endswith(".png") for name in resources), resources
+        # Release packaging can shorten ZIP entry names. Verify resource identities
+        # through Android's resource table, which preserves their logical names.
+        resource_table = aapt("dump", "resources")
         for direction in ("up", "down"):
-            assert any(name.endswith(f"/ic_volume_{direction}.xml") for name in resources), resources
-            assert any(name.endswith(f"/ic_volume_{direction}_foreground.png") for name in resources), resources
+            assert f"mipmap/ic_volume_{direction}:" in resource_table, resource_table
+            assert f"drawable/ic_volume_{direction}_foreground:" in resource_table, resource_table
     assert "sdkVersion:'26'" in badging and "targetSdkVersion:'35'" in badging, badging
     permissions = aapt("dump", "permissions")
     assert "android.permission.MODIFY_AUDIO_SETTINGS" in permissions, permissions
