@@ -6,7 +6,9 @@ import sys
 
 assets = json.loads(Path(sys.argv[1]).read_text())["assets"]
 directory = Path(sys.argv[2])
-expected = {f"app-{variant}-debug.apk" for variant in ("combined", "up", "down")}
+mode = sys.argv[3] if len(sys.argv) > 3 else "debug"
+assert mode in ("debug", "release"), mode
+expected = {f"app-{variant}-{mode}.apk" for variant in ("combined", "up", "down")}
 assert len(assets) == 3 and {asset["name"] for asset in assets} == expected, assets
 for asset in assets:
     apk = directory / asset["name"]

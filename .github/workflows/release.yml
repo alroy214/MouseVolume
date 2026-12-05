@@ -67,5 +67,5 @@ jobs:
           gh release upload "$tag" release/*.apk
           release_id=$(gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
           gh api "repos/$GH_REPO/releases/$release_id" --jq '{assets: .assets}' > assets.json
-          python3 .github/scripts/verify-release-assets.py assets.json release
+          python3 .github/scripts/verify-release-assets.py assets.json release release
           gh release edit "$tag" --draft=false --prerelease=false --latest
