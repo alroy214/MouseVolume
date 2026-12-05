@@ -9,8 +9,25 @@ android {
         applicationId = "dev.mousevolume"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
+    }
+    val releaseStore = System.getenv("MOUSEVOLUME_KEYSTORE_PATH")
+    signingConfigs {
+        if (!releaseStore.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = System.getenv("MOUSEVOLUME_KEYSTORE_PASSWORD")
+                keyAlias = "mousevolume"
+                keyPassword = System.getenv("MOUSEVOLUME_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isDebuggable = false
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
     flavorDimensions += "mode"
     productFlavors {

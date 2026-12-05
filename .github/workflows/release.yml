@@ -1,94 +1,71 @@
-name: Publish verified debug APKs
+name: Build and publish signed release APKs
 on:
-  workflow_run:
-    workflows: [Build debug APKs]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
 permissions:
-  actions: read
   contents: write
 concurrency:
-  group: publish-debug-release
+  group: mousevolume-signed-release
   cancel-in-progress: false
 jobs:
   publish:
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - name: Read version from the verified source
-        id: version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build signed release variants
+        env:
+          KEYSTORE_B64: ${{ secrets.MOUSEVOLUME_KEYSTORE_BASE64 }}
+          MOUSEVOLUME_KEYSTORE_PASSWORD: ${{ secrets.MOUSEVOLUME_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" && test -n "$MOUSEVOLUME_KEYSTORE_PASSWORD" || { echo "::error::Configure both MouseVolume signing secrets before publishing."; exit 1; }
+          umask 077
+          export MOUSEVOLUME_KEYSTORE_PATH="$RUNNER_TEMP/mousevolume-signing.p12"
+          trap 'rm -f "$MOUSEVOLUME_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$MOUSEVOLUME_KEYSTORE_PATH"
+          unset KEYSTORE_B64
+          gradle --no-daemon :app:assembleCombinedRelease :app:assembleUpRelease :app:assembleDownRelease :app:lintCombinedRelease :app:lintUpRelease :app:lintDownRelease
+      - name: Verify non-debuggable signed APKs
+        run: python3 .github/scripts/verify-apks.py release
+      - name: Stage release APKs
+        run: |
+          set -euo pipefail
+          mkdir release
+          for variant in combined up down; do
+            cp "app/build/outputs/apk/$variant/release/app-$variant-release.apk" release/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MouseVolume-release-apks
+          path: release/*.apk
+          if-no-files-found: error
+      - name: Publish verified signed APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
           version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"/\1/p' app/build.gradle.kts)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "name=$version" >> "$GITHUB_OUTPUT"
-      - name: Download artifacts from this successful build
-        uses: actions/download-artifact@v4
-        with:
-          name: MouseVolume-debug-apks
-          path: app/build/outputs/apk
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Verify downloaded APKs again
-        run: python3 .github/scripts/verify-apks.py
-      - name: Stage exactly three APK assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir release
-          for variant in combined up down; do
-            cp "app/build/outputs/apk/$variant/debug/app-$variant-debug.apk" release/
-          done
-          test "$(find app/build/outputs/apk -name '*.apk' | wc -l)" -eq 3
-      - name: Create, verify and publish release
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh api --paginate "repos/$GH_REPO/releases" --slurp > releases.json
-          state=$(python3 -c 'import json,os; r=[r for page in json.load(open("releases.json")) for r in page if r["tag_name"]==os.environ["TAG"]]; print("draft" if r and r[0]["draft"] else "published" if r else "new")')
-          if [ "$state" = published ]; then
-            echo "Release $TAG is already published; leaving its assets unchanged."
-            exit 0
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists; refusing to replace existing APKs."
+            exit 1
           fi
-          if [ "$state" = new ]; then
-            gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" > refs.json
-            tag_sha=$(python3 -c 'import json,os; refs=[r for r in json.load(open("refs.json")) if r["ref"]=="refs/tags/"+os.environ["TAG"]]; print(refs[0]["object"]["sha"] if refs else "")')
-            if [ -z "$tag_sha" ]; then
-              gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$BUILD_SHA"
-            else
-              test "$tag_sha" = "$BUILD_SHA"
-            fi
-            printf '%s\n' \
-              'Approved purple/blue Volume Down and cyan/blue Volume Up launcher icons. Volume control behavior is unchanged.' \
-              '' \
-              "Three debug APKs from verified CI build ${{ github.event.workflow_run.id }} at $BUILD_SHA." \
-              'Install the combined APK for both launcher entries, or the separate up and down APKs for distinct apps.' \
-              'Tablet operation was confirmed by the user on the previous version. Windows/Razer macro support remains unresolved.' > notes.md
-            gh release create "$TAG" --target "$BUILD_SHA" --title "MouseVolume $VERSION (debug)" --notes-file notes.md --draft --prerelease
-          fi
-          # A failed upload leaves a draft. Only retry a draft at this exact commit.
-          tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
-          test "$tag_sha" = "$BUILD_SHA"
-          gh release upload "$TAG" release/*.apk --clobber
-          # The tags endpoint excludes drafts. Resolve the draft by its ID.
-          gh api --paginate "repos/$GH_REPO/releases" --slurp > releases.json
-          release_id=$(python3 -c 'import json,os; r=[r for page in json.load(open("releases.json")) for r in page if r["tag_name"]==os.environ["TAG"] and r["draft"]]; assert len(r)==1; print(r[0]["id"])')
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install the combined APK, or the separate Up and Down APKs. First migration from a debug APK requires uninstalling the previous app and reassigning the buttons. Windows/Synapse macro support remains unresolved."
+          gh release upload "$tag" release/*.apk
+          release_id=$(gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
           gh api "repos/$GH_REPO/releases/$release_id" --jq '{assets: .assets}' > assets.json
           python3 .github/scripts/verify-release-assets.py assets.json release
-          gh release edit "$TAG" --draft=false --prerelease
+          gh release edit "$tag" --draft=false --prerelease=false --latest

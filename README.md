@@ -16,7 +16,7 @@ Use JDK 17, Android SDK Platform 35, Gradle 8.9. In Android Studio open this dir
 Tablet operation was confirmed by the user on version 1.0. Windows-side Razer/Synapse macro behavior remains unresolved. The project targets API 35 and is intended to run on newer Android versions as well, subject to OEM behavior.
 
 ## Releases
-After a successful main-branch CI build, the release workflow reads the version from that exact commit, downloads that build's artifacts, verifies all three APKs again, and publishes their individual files. Uploads are checked by size and SHA-256 before the draft release is published. Existing published versions are left unchanged. Debug APK releases are marked as prereleases.
+Debug builds are for CI/testing only. To publish a release, configure the GitHub Actions repository secrets `MOUSEVOLUME_KEYSTORE_BASE64` (base64 of a dedicated PKCS12 keystore with alias `mousevolume`) and `MOUSEVOLUME_KEYSTORE_PASSWORD` (the store/key password). Keep the keystore and password securely backed up; never commit them. Run **Build and publish signed release APKs** manually from the main branch after increasing the version. The workflow builds, verifies and publishes the three signed non-debuggable APKs; existing releases are not overwritten. The first migration from a debug APK requires uninstalling the previous version and assigning the mouse buttons again.
 
 ## License
 MIT. See [LICENSE](LICENSE).
