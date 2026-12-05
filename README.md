@@ -1,22 +1,34 @@
 # MouseVolume
 
-Native Android volume control for Samsung Multi Control.
+Native Android media-volume controls for Samsung mouse-button shortcuts and Multi Control.
 
-One Kotlin project; no runtime libraries apart from Kotlin standard library and Android APIs. One-shot media-volume controls for Samsung's Mouse and trackpad > Additional button > Open app. No Internet permission, services, Accessibility, root or external key mapper.
+MouseVolume provides Volume Up and Volume Down launchers. Each launch changes the media volume by one step and shows the Android volume overlay. It requires Android 8.0 or later and the standard audio-settings permission. It does not require Internet access, an accessibility service, root, or a background service.
+
+## Install and use
+
+1. Download the signed APKs from the [latest stable release](https://github.com/alroy214/MouseVolume/releases/latest).
+2. Install `app-combined-release.apk` to add both Volume Up and Volume Down launchers. Open each launcher to check that it changes the media volume.
+3. On supported Samsung devices, open **Settings > General management > Mouse and trackpad > Additional button 1/2 > Open app** and assign the desired volume launcher to each button. Menu names and available options may vary by device and system version.
+4. If the app picker shows only one entry for the combined app, uninstall it and install both `app-up-release.apk` and `app-down-release.apk`. These are separate apps that provide one volume control each.
+
+The app changes volume once per launch and does not implement automatic repeat while a button is held. Mouse-button forwarding and repeated launches depend on the device, operating system, and connection method. If a shortcut does not respond, check that each launcher works directly, then check the mouse-button assignment and connection.
+
+When migrating from a debug-signed build, uninstall the previous app before installing the release APKs and assign the buttons again. Future updates signed with the same release key can be installed over the matching release app.
 
 ## Build
-Use JDK 17, Android SDK Platform 35, Gradle 8.9. In Android Studio open this directory as a project; select an installed Gradle 8.9 distribution if prompted. The Gradle wrapper JAR is intentionally not bundled. With Gradle 8.9 installed, run `gradle wrapper --gradle-version 8.9` to generate the wrapper, or simply run `gradle :app:assembleDebug`. GitHub Actions builds all three variants on pushes to main or via manual dispatch. Download the APK artifact from the completed Actions run.
 
-## Install and test
-1. Build/install `combinedDebug` first (app/build/outputs/apk/combined/debug/app-combined-debug.apk). It declares two real launcher Activities (rather than aliases), with labels Volume Up and Volume Down, sharing one Kotlin implementation. Launch each icon manually to confirm one media-volume step and the system volume overlay.
-2. In Samsung Settings > General management > Mouse and trackpad > Additional button 1/2 > Open app, check whether both entries appear. Select Volume Down and Volume Up respectively. Test with a directly connected mouse if available, then with Multi Control. Synapse must send the actual side-button events for this test, not only multimedia keys.
-3. If the Samsung picker collapses the combined app into one entry, uninstall the combined variant and install `upDebug` and `downDebug`. These have distinct package IDs (`dev.mousevolume.up` and `dev.mousevolume.down`), distinct application labels, and identical shared code. APKs are in app/build/outputs/apk/up/debug and down/debug. No code changes needed.
-4. Test rapid presses, holding the button, and whether the foreground window stays in focus. The app does not implement auto-repeat; it changes volume once per launch. Samsung/Multi Control may suppress repeated launches or may not forward mouse buttons at all. Windows-side Synapse macro behavior is not implemented or guaranteed by this app.
+Use JDK 17, Android SDK Platform 35, and Gradle 8.9. Open the project directory in Android Studio and select an installed Gradle 8.9 distribution if prompted. The Gradle wrapper JAR is intentionally not bundled. With Gradle 8.9 installed, run `gradle wrapper --gradle-version 8.9` to generate the wrapper, or run `gradle :app:assembleDebug` directly.
 
-Tablet operation was confirmed by the user on version 1.0. Windows-side Razer/Synapse macro behavior remains unresolved. The project targets API 35 and is intended to run on newer Android versions as well, subject to OEM behavior.
+The three product flavors are `combined`, `up`, and `down`. Debug APKs are written to `app/build/outputs/apk/<flavor>/debug/`. GitHub Actions builds and checks all three debug variants on pushes to main or through manual dispatch. Debug artifacts are intended for development and testing.
 
-## Releases
-Debug builds are for CI/testing only. To publish a release, configure the GitHub Actions repository secrets `MOUSEVOLUME_KEYSTORE_BASE64` (base64 of a dedicated PKCS12 keystore with alias `mousevolume`) and `MOUSEVOLUME_KEYSTORE_PASSWORD` (the store/key password). Keep the keystore and password securely backed up; never commit them. Run **Build and publish signed release APKs** manually from the main branch after increasing the version. The workflow builds, verifies and publishes the three signed non-debuggable APKs; existing releases are not overwritten. The first migration from a debug APK requires uninstalling the previous version and assigning the mouse buttons again.
+The project targets Android API 35 and uses Kotlin and Android APIs without additional runtime libraries beyond the Kotlin standard library.
+
+## Publish a release
+
+Configure the GitHub Actions repository secrets `MOUSEVOLUME_KEYSTORE_BASE64` (base64 of a dedicated PKCS12 keystore with alias `mousevolume`) and `MOUSEVOLUME_KEYSTORE_PASSWORD` (the store/key password). Keep the keystore and password securely backed up and retain the same signing identity for future updates. Never commit signing keys or passwords.
+
+After increasing `versionName` and `versionCode`, run **Build and publish signed release APKs** manually from the main branch. The workflow builds and checks all three signed, non-debuggable release APKs before publishing them. Existing releases are not overwritten.
 
 ## License
+
 MIT. See [LICENSE](LICENSE).

@@ -63,7 +63,7 @@ jobs:
             echo "::error::Release $tag already exists; refusing to replace existing APKs."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install the combined APK, or the separate Up and Down APKs. First migration from a debug APK requires uninstalling the previous app and reassigning the buttons. Windows/Synapse macro support remains unresolved."
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install the combined APK, or the separate Up and Down APKs. First migration from a debug APK requires uninstalling the previous app and reassigning the buttons."
           gh release upload "$tag" release/*.apk
           release_id=$(gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
           gh api "repos/$GH_REPO/releases/$release_id" --jq '{assets: .assets}' > assets.json
