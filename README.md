@@ -23,11 +23,23 @@ The app changes volume once per launch and does not implement automatic repeat w
 
 When migrating from a debug-signed build, uninstall the previous app before installing the release APKs and assign the buttons again. Future updates signed with the same release key can be installed over the matching release app.
 
+## Release verification
+
+Version 1.0.2 is the current published release at the time of this documentation update. The three APKs have GitHub-reported SHA-256 asset digests; compare the downloaded file with the matching digest before installation.
+
+| APK | SHA-256 |
+| --- | --- |
+| [Combined](https://github.com/alroy214/MouseVolume/releases/download/v1.0.2/app-combined-release.apk) | `ee7be6b2a9dfcc2b1883eae5b6b104ad2b9e72ba9272ec36a5b7a9e47349bba4` |
+| [Volume Up](https://github.com/alroy214/MouseVolume/releases/download/v1.0.2/app-up-release.apk) | `5cb18737e212332240a3aca2fea159b9ad75674c8e66ff713bda9a4231ff5baf` |
+| [Volume Down](https://github.com/alroy214/MouseVolume/releases/download/v1.0.2/app-down-release.apk) | `f37a3440ceae0321799374624f0831282b8bdfc877c6beb8a1505177162acf38` |
+
+These checksums apply only to version 1.0.2. For later releases use the matching asset digest.
+
 ## Build
 
 Use JDK 17, Android SDK Platform 35, and Gradle 8.9. Open the project directory in Android Studio and select an installed Gradle 8.9 distribution if prompted. The Gradle wrapper JAR is intentionally not bundled. With Gradle 8.9 installed, run `gradle wrapper --gradle-version 8.9` to generate the wrapper, or run `gradle :app:assembleDebug` directly.
 
-The three product flavors are `combined`, `up`, and `down`. Debug APKs are written to `app/build/outputs/apk/<flavor>/debug/`. GitHub Actions builds and checks all three debug variants on pushes to main or through manual dispatch. Debug artifacts are intended for development and testing.
+The three product flavors are `combined`, `up`, and `down`. Debug APKs are written to `app/build/outputs/apk/<flavor>/debug/`. GitHub Actions builds and checks all three debug variants on pull requests targeting main, pushes to main or through manual dispatch. Debug artifacts are intended for development and testing.
 
 The project targets Android API 35 and uses Kotlin and Android APIs without additional runtime libraries beyond the Kotlin standard library.
 
