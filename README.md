@@ -1,8 +1,16 @@
 # MouseVolume
 
-Native Android media-volume controls for Samsung mouse-button shortcuts and Multi Control.
+Native Android media-volume controls that bridge Samsung mouse-button app shortcuts and Multi Control with the system audio APIs. Each launcher performs one volume adjustment and immediately returns control to the foreground app.
 
-MouseVolume provides Volume Up and Volume Down launchers. Each launch changes the media volume by one step and shows the Android volume overlay. It requires Android 8.0 or later and the standard audio-settings permission. It does not require Internet access, an accessibility service, root, or a background service.
+![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF) ![Release](https://img.shields.io/badge/Release-v1.0.2-3DDC84)
+
+## Engineering approach
+
+- **System integration:** one-shot activities call `AudioManager.adjustStreamVolume` for the media stream and request the native volume overlay.
+- **Lifecycle:** the no-display activity finishes immediately; saved-instance-state handling avoids repeating the adjustment on recreation.
+- **Packaging:** combined, up and down product flavors provide alternative launcher configurations for device-specific app pickers.
+
+Requires Android 8.0 or later and the standard audio-settings permission. No Internet access, accessibility service, root or background service is required.
 
 ## Install and use
 
