@@ -1,10 +1,15 @@
 <h1 align="center">MouseVolume</h1>
 <p align="center"><strong>Two Android shortcuts. One volume step per tap.</strong></p>
-<p align="center"><a href="https://github.com/alroy214/MouseVolume/releases/latest">Download signed APKs ↗</a> · Android 8.0+ · MIT</p>
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_up.png" width="72" height="72" alt=""><br><strong>Volume Up</strong></td>
+    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_down.png" width="72" height="72" alt=""><br><strong>Volume Down</strong></td>
+  </tr>
+</table>
+</div>
 
-| **＋ Volume Up** | **− Volume Down** |
-| --- | --- |
-| Raise media volume one step. | Lower media volume one step. |
+<p align="center"><strong><a href="https://github.com/alroy214/MouseVolume/releases/latest">Download signed APKs ↗</a></strong> · Android 8.0+ · MIT</p>
 
 The shortcuts close immediately after adjusting volume. The app you were using stays in the foreground. No background service, accessibility access, root, or internet permission.
 
