@@ -1,6 +1,6 @@
 # MouseVolume
 
-Native Android media-volume controls that bridge Samsung mouse-button app shortcuts and Multi Control with the system audio APIs. Each launcher performs one volume adjustment and immediately returns control to the foreground app.
+MouseVolume adds two Android shortcuts: **Volume Up** and **Volume Down**. Each shortcut adjusts media volume one step and closes, leaving the foreground app in place. You can launch them directly, or map them to mouse buttons on devices that support app shortcuts.
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF) ![Release](https://img.shields.io/badge/Release-v1.0.2-3DDC84)
 
