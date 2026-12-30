@@ -83,6 +83,7 @@ class MainActivity : Activity() {
     private lateinit var updateNotesView: TextView
     private lateinit var updateProgressBar: ProgressBar
     private lateinit var primaryUpdateButton: Button
+    private lateinit var updateAllAddonsButton: Button
     private lateinit var secondaryCheckButton: Button
     private lateinit var cancelDownloadButton: Button
 
@@ -98,6 +99,12 @@ class MainActivity : Activity() {
     private var activeAddonMode: ShortcutMode? = null
     private var addonPhase: AddonPhase = AddonPhase.IDLE
     private var addonPercent: Int = 0
+
+    private val addonUpdateQueue = ArrayDeque<ShortcutMode>()
+    private var addonBatchActive: Boolean = false
+    private var addonBatchTotal: Int = 0
+    private var addonBatchCompleted: Int = 0
+    private var activeBatchMode: ShortcutMode? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -121,6 +128,7 @@ class MainActivity : Activity() {
         super.onResume()
         refreshShortcutStates()
         refreshAddonButtons()
+        renderUpdateUi()
         if (phase == UpdatePhase.READY) {
             val release = latestRelease
             if (release == null || !UpdateApkFiles.hasReadyUpdate(this, release.version)) {
@@ -142,10 +150,22 @@ class MainActivity : Activity() {
             phase = UpdatePhase.IDLE
             renderUpdateUi()
         } else if (requestCode == REQ_INSTALL_ADDON) {
-            if (resultCode == RESULT_OK) {
+            val finishedMode = activeBatchMode
+            val succeeded = resultCode == RESULT_OK ||
+                (finishedMode != null && !isAddonOutdated(finishedMode, latestRelease))
+            if (succeeded) {
                 UpdateApkFiles.clearAddon(this)
+                if (addonBatchActive) {
+                    addonBatchCompleted++
+                    refreshAddonButtons()
+                    mainHandler.post { processNextQueuedAddon() }
+                    return
+                }
+            } else if (addonBatchActive) {
+                stopAddonBatch(showToast = true)
             }
             refreshAddonButtons()
+            renderUpdateUi()
         }
     }
 
@@ -216,7 +236,8 @@ class MainActivity : Activity() {
 
     private fun isAnyDownloadBusy(): Boolean =
         phase in setOf(UpdatePhase.CHECKING, UpdatePhase.DOWNLOADING, UpdatePhase.VERIFYING) ||
-            addonPhase != AddonPhase.IDLE
+            addonPhase != AddonPhase.IDLE ||
+            addonBatchActive
 
     private fun buildContentView(): View {
         val scroll = ScrollView(this).apply {
@@ -353,6 +374,15 @@ class MainActivity : Activity() {
             setOnClickListener { onPrimaryUpdateAction() }
         }
 
+        updateAllAddonsButton = makeStyledButton(primary = true).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+            setOnClickListener { onUpdateAllAddonsClick() }
+        }
+
         val secondaryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -394,6 +424,7 @@ class MainActivity : Activity() {
         card.addView(updateNotesView)
         card.addView(updateProgressBar)
         card.addView(primaryUpdateButton)
+        card.addView(updateAllAddonsButton)
         card.addView(secondaryRow)
         return card
     }
@@ -590,6 +621,19 @@ class MainActivity : Activity() {
         updateSubtitle()
     }
 
+    private fun isAddonOutdated(mode: ShortcutMode, release: AppRelease?): Boolean {
+        if (release == null) return false
+        val installed = mode.installedAddonIdentity(this) ?: return false
+        val installedVer = StableReleaseVersion.parse(installed.versionName) ?: return false
+        return release.version > installedVer &&
+            (release.assets.isEmpty() || release.assetForFlavor(mode.id) != null)
+    }
+
+    private fun outdatedAddons(): List<ShortcutMode> {
+        val release = latestRelease ?: return emptyList()
+        return ShortcutModes.all.filter { isAddonOutdated(it, release) }
+    }
+
     private fun refreshAddonButtons() {
         val release = latestRelease
         for ((mode, pill) in addonButtonByMode) {
@@ -607,12 +651,7 @@ class MainActivity : Activity() {
 
             pill.isEnabled = true
             val installed = mode.installedAddonIdentity(this)
-            val installedVer = installed?.let { StableReleaseVersion.parse(it.versionName) }
-            val hasUpdate = installed != null &&
-                release != null &&
-                installedVer != null &&
-                release.version > installedVer &&
-                (release.assets.isEmpty() || release.assetForFlavor(mode.id) != null)
+            val hasUpdate = isAddonOutdated(mode, release)
 
             when {
                 hasUpdate && release != null -> {
@@ -641,18 +680,61 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun onUpdateAllAddonsClick() {
+        if (isAnyDownloadBusy()) {
+            Toast.makeText(this, R.string.addon_busy, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val outdated = outdatedAddons()
+        if (outdated.isEmpty()) {
+            renderUpdateUi()
+            return
+        }
+        if (!ensureInstallPermission()) return
+
+        addonUpdateQueue.clear()
+        addonUpdateQueue.addAll(outdated)
+        addonBatchTotal = outdated.size
+        addonBatchCompleted = 0
+        addonBatchActive = true
+        processNextQueuedAddon()
+    }
+
+    private fun processNextQueuedAddon() {
+        if (!addonBatchActive) return
+        val next = addonUpdateQueue.removeFirstOrNull()
+        if (next == null) {
+            val completed = addonBatchCompleted
+            stopAddonBatch(showToast = false)
+            if (completed > 0) {
+                Toast.makeText(this, getString(R.string.addon_batch_done, completed), Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        activeBatchMode = next
+        startAddonInstall(next)
+    }
+
+    private fun stopAddonBatch(showToast: Boolean) {
+        addonUpdateQueue.clear()
+        addonBatchActive = false
+        addonBatchTotal = 0
+        addonBatchCompleted = 0
+        activeBatchMode = null
+        if (showToast) {
+            Toast.makeText(this, R.string.addon_batch_stopped, Toast.LENGTH_SHORT).show()
+        }
+        refreshAddonButtons()
+        renderUpdateUi()
+    }
+
     private fun onAddonPillClick(mode: ShortcutMode) {
         if (isAnyDownloadBusy()) {
             Toast.makeText(this, R.string.addon_busy, Toast.LENGTH_SHORT).show()
             return
         }
         val installed = mode.installedAddonIdentity(this)
-        val installedVer = installed?.let { StableReleaseVersion.parse(it.versionName) }
-        val release = latestRelease
-        val hasUpdate = installed != null &&
-            release != null &&
-            installedVer != null &&
-            release.version > installedVer
+        val hasUpdate = isAddonOutdated(mode, latestRelease)
 
         if (installed != null && !hasUpdate) {
             openAppDetails(mode.addonPackageName)
@@ -669,6 +751,7 @@ class MainActivity : Activity() {
         addonPhase = AddonPhase.FETCHING
         addonPercent = 0
         refreshAddonButtons()
+        if (addonBatchActive) renderUpdateUi()
 
         val appContext = applicationContext
         val label = getString(mode.labelRes)
@@ -678,7 +761,7 @@ class MainActivity : Activity() {
                 val resolved = AppUpdateChecker.resolveAddonAsset(mode.id, cachedRelease, store)
                 if (resolved == null) {
                     mainHandler.post {
-                        finishAddonFlow()
+                        finishAddonFlow(stopBatch = true)
                         Toast.makeText(
                             this,
                             getString(R.string.addon_not_published, label),
@@ -692,6 +775,7 @@ class MainActivity : Activity() {
                     addonPhase = AddonPhase.DOWNLOADING
                     addonPercent = 0
                     refreshAddonButtons()
+                    if (addonBatchActive) renderUpdateUi()
                 }
                 AppUpdateDownloader.downloadAndVerifyAddon(
                     context = appContext,
@@ -708,6 +792,7 @@ class MainActivity : Activity() {
                             mainHandler.post {
                                 if (activeAddonMode == mode && addonPhase == AddonPhase.DOWNLOADING) {
                                     refreshAddonButtons()
+                                    if (addonBatchActive) renderUpdateUi()
                                 }
                             }
                         }
@@ -716,16 +801,17 @@ class MainActivity : Activity() {
                         mainHandler.post {
                             addonPhase = AddonPhase.VERIFYING
                             refreshAddonButtons()
+                            if (addonBatchActive) renderUpdateUi()
                         }
                     }
                 )
                 mainHandler.post {
-                    finishAddonFlow()
+                    finishAddonFlow(stopBatch = false)
                     launchPackageInstaller(UpdateApkFiles.ADDON_FILE_NAME, REQ_INSTALL_ADDON)
                 }
             } catch (_: UpdateIntegrityException) {
                 mainHandler.post {
-                    finishAddonFlow()
+                    finishAddonFlow(stopBatch = true)
                     Toast.makeText(
                         this,
                         getString(R.string.addon_signature_mismatch, label),
@@ -734,7 +820,7 @@ class MainActivity : Activity() {
                 }
             } catch (_: IOException) {
                 mainHandler.post {
-                    finishAddonFlow()
+                    finishAddonFlow(stopBatch = true)
                     if (!downloadCancelled.get()) {
                         Toast.makeText(
                             this,
@@ -745,7 +831,7 @@ class MainActivity : Activity() {
                 }
             } catch (_: JSONException) {
                 mainHandler.post {
-                    finishAddonFlow()
+                    finishAddonFlow(stopBatch = true)
                     Toast.makeText(
                         this,
                         getString(R.string.addon_download_failed, label),
@@ -756,11 +842,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun finishAddonFlow() {
+    private fun finishAddonFlow(stopBatch: Boolean) {
         activeAddonMode = null
         addonPhase = AddonPhase.IDLE
         addonPercent = 0
-        refreshAddonButtons()
+        if (stopBatch && addonBatchActive) {
+            stopAddonBatch(showToast = false)
+        } else {
+            refreshAddonButtons()
+            renderUpdateUi()
+        }
     }
 
     private fun openAppDetails(targetPackage: String) {
@@ -776,7 +867,7 @@ class MainActivity : Activity() {
     }
 
     private fun onPrimaryUpdateAction() {
-        if (addonPhase != AddonPhase.IDLE) {
+        if (addonPhase != AddonPhase.IDLE || addonBatchActive) {
             Toast.makeText(this, R.string.addon_busy, Toast.LENGTH_SHORT).show()
             return
         }
@@ -898,6 +989,10 @@ class MainActivity : Activity() {
 
     private fun cancelActiveDownload() {
         downloadCancelled.set(true)
+        if (addonBatchActive) {
+            stopAddonBatch(showToast = true)
+            return
+        }
         phase = if (latestRelease != null) UpdatePhase.AVAILABLE else UpdatePhase.IDLE
         renderUpdateUi()
     }
@@ -938,10 +1033,13 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(UpdateInstaller.buildIntent(this, fileName), requestCode)
         } catch (_: IOException) {
+            if (requestCode == REQ_INSTALL_ADDON && addonBatchActive) stopAddonBatch(showToast = false)
             showInstallerUnavailable()
         } catch (_: ActivityNotFoundException) {
+            if (requestCode == REQ_INSTALL_ADDON && addonBatchActive) stopAddonBatch(showToast = false)
             showInstallerUnavailable()
         } catch (_: SecurityException) {
+            if (requestCode == REQ_INSTALL_ADDON && addonBatchActive) stopAddonBatch(showToast = false)
             showInstallerUnavailable()
         }
     }
@@ -962,13 +1060,38 @@ class MainActivity : Activity() {
 
     private fun renderUpdateUi() {
         val release = latestRelease
-        val isError = phase in setOf(
+        val isError = !addonBatchActive && phase in setOf(
             UpdatePhase.RATE_LIMITED,
             UpdatePhase.CHECK_FAILED,
             UpdatePhase.DOWNLOAD_FAILED,
             UpdatePhase.SIGNATURE_MISMATCH
         )
         updateStatusView.setTextColor(if (isError) palette.errorText else palette.primaryText)
+
+        if (addonBatchActive) {
+            val currentIndex = (addonBatchCompleted + 1).coerceAtMost(addonBatchTotal.coerceAtLeast(1))
+            val currentLabel = (activeAddonMode ?: activeBatchMode)?.let { getString(it.labelRes) }.orEmpty()
+            updateStatusView.text = getString(
+                R.string.addon_updating_batch,
+                currentIndex,
+                addonBatchTotal.coerceAtLeast(1),
+                currentLabel
+            )
+            updateNotesView.visibility = View.GONE
+            updateProgressBar.visibility = View.VISIBLE
+            when (addonPhase) {
+                AddonPhase.DOWNLOADING -> {
+                    updateProgressBar.isIndeterminate = false
+                    updateProgressBar.progress = addonPercent
+                }
+                else -> updateProgressBar.isIndeterminate = true
+            }
+            primaryUpdateButton.visibility = View.GONE
+            updateAllAddonsButton.visibility = View.GONE
+            secondaryCheckButton.visibility = View.GONE
+            cancelDownloadButton.visibility = View.VISIBLE
+            return
+        }
 
         updateStatusView.text = installHintMessage ?: when (phase) {
             UpdatePhase.IDLE -> getString(R.string.updates_idle)
@@ -1011,7 +1134,8 @@ class MainActivity : Activity() {
             else -> updateProgressBar.visibility = View.GONE
         }
 
-        val busy = phase in setOf(UpdatePhase.CHECKING, UpdatePhase.DOWNLOADING, UpdatePhase.VERIFYING)
+        val busy = phase in setOf(UpdatePhase.CHECKING, UpdatePhase.DOWNLOADING, UpdatePhase.VERIFYING) ||
+            addonPhase != AddonPhase.IDLE
         primaryUpdateButton.isEnabled = !busy
         primaryUpdateButton.visibility = if (busy) View.GONE else View.VISIBLE
         primaryUpdateButton.text = when (phase) {
@@ -1019,6 +1143,14 @@ class MainActivity : Activity() {
                 getString(R.string.updates_download_button)
             UpdatePhase.READY -> getString(R.string.updates_install_button)
             else -> getString(R.string.updates_check_button)
+        }
+
+        val outdated = outdatedAddons()
+        if (!busy && outdated.isNotEmpty()) {
+            updateAllAddonsButton.visibility = View.VISIBLE
+            updateAllAddonsButton.text = getString(R.string.addon_update_all, outdated.size)
+        } else {
+            updateAllAddonsButton.visibility = View.GONE
         }
 
         val showSecondaryCheck = phase in setOf(
