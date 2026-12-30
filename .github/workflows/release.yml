@@ -44,11 +44,6 @@ jobs:
           for variant in combined up down playpause; do
             cp "app/build/outputs/apk/$variant/release/app-$variant-release.apk" release/
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MouseVolume-release-apks
-          path: release/*.apk
-          if-no-files-found: error
       - name: Publish verified signed APKs
         env:
           GH_TOKEN: ${{ github.token }}

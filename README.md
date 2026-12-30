@@ -80,7 +80,7 @@ These checksums apply only to version 1.0.2. For later releases (including `v1.1
 
 Use JDK 17, Android SDK Platform 35, and Gradle 8.9. Open the project directory in Android Studio and select an installed Gradle 8.9 distribution if prompted. The Gradle wrapper JAR is intentionally not bundled. With Gradle 8.9 installed, run `gradle wrapper --gradle-version 8.9` to generate the wrapper, or run `gradle :app:assembleDebug` directly.
 
-The four product flavors are `combined`, `up`, `down`, and `playpause`. Debug APKs are written to `app/build/outputs/apk/<flavor>/debug/`. GitHub Actions builds and checks all four debug variants on pull requests targeting main, pushes to main or through manual dispatch. Debug artifacts are intended for development and testing.
+The four product flavors are `combined`, `up`, `down`, and `playpause`. Debug APKs are written to `app/build/outputs/apk/<flavor>/debug/`. GitHub Actions builds, checks, and publishes all four debug APKs directly (without ZIP packaging) as a rolling pre-release (`debug-pr-<number>` on pull requests, `debug-latest` on `main` or manual dispatch). Debug builds are intended for development and testing.
 
 The project targets Android API 35 and uses Kotlin and Android APIs without additional runtime libraries beyond the Kotlin standard library.
 
