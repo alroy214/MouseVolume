@@ -4,11 +4,11 @@
 <table>
   <tr>
     <td align="center" valign="top" width="156"><img src="./app/src/combined/res/mipmap-xxhdpi/ic_app.png" width="56" height="56" alt="Mouse Volume"><br><strong>Mouse Volume</strong></td>
-    <td align="center" valign="top" width="156"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_up.png" width="56" height="56" alt="Volume Up"><br><strong>Volume Up</strong></td>
+    <td align="center" valign="top" width="156"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="56" height="56" alt="Play/Pause"><br><strong>Play/Pause</strong></td>
   </tr>
   <tr>
+    <td align="center" valign="top" width="156"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_up.png" width="56" height="56" alt="Volume Up"><br><strong>Volume Up</strong></td>
     <td align="center" valign="top" width="156"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_down.png" width="56" height="56" alt="Volume Down"><br><strong>Volume Down</strong></td>
-    <td align="center" valign="top" width="156"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="56" height="56" alt="Play/Pause"><br><strong>Play/Pause</strong></td>
   </tr>
 </table>
 </div>
