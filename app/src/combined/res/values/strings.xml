@@ -1,0 +1,52 @@
+<resources>
+    <string name="mute" translatable="false">Mute</string>
+    <string name="next_track" translatable="false">Next Track</string>
+    <string name="previous_track" translatable="false">Previous Track</string>
+    <string name="fast_forward" translatable="false">Fast Forward</string>
+    <string name="rewind" translatable="false">Rewind</string>
+    <string name="stop" translatable="false">Stop</string>
+    <string name="play" translatable="false">Play</string>
+    <string name="pause" translatable="false">Pause</string>
+
+    <string name="desc_volume_up">Raise media volume by one step</string>
+    <string name="desc_volume_down">Lower media volume by one step</string>
+    <string name="desc_play_pause">Toggle active media playback</string>
+    <string name="desc_mute">Mute or unmute media audio</string>
+    <string name="desc_next_track">Skip to the next track or video</string>
+    <string name="desc_previous_track">Return to the previous track</string>
+    <string name="desc_fast_forward">Fast-forward active media</string>
+    <string name="desc_rewind">Rewind active media</string>
+    <string name="desc_stop">Stop active media playback</string>
+    <string name="desc_play">Start or resume playback only</string>
+    <string name="desc_pause">Pause playback only</string>
+
+    <string name="hub_subtitle">Installed %1$s · %2$d of %3$d shortcuts enabled</string>
+    <string name="section_default_shortcuts">Default shortcuts</string>
+    <string name="section_extra_shortcuts">Additional media shortcuts</string>
+    <string name="shortcuts_hint">Enabled shortcuts appear in your launcher and device button pickers. Tap any shortcut row to test it.</string>
+    <string name="action_test">Test</string>
+    <string name="action_reset_defaults">Reset to defaults</string>
+    <string name="toast_shortcut_tested">Triggered %1$s</string>
+    <string name="toast_defaults_restored">Shortcuts restored to defaults</string>
+
+    <string name="updates_title">App updates</string>
+    <string name="updates_installed">Installed version: v%1$s</string>
+    <string name="updates_idle">Checks official GitHub Releases (main channel) for signed updates.</string>
+    <string name="updates_checking">Checking GitHub Releases…</string>
+    <string name="updates_up_to_date">You are up to date (v%1$s).</string>
+    <string name="updates_available">Update available: v%1$s (%2$s)</string>
+    <string name="updates_rate_limited">GitHub rate limit reached. Try again later.</string>
+    <string name="updates_check_failed">Could not check for updates. Check your connection and try again.</string>
+    <string name="updates_check_button">Check for updates</string>
+    <string name="updates_download_button">Download update</string>
+    <string name="updates_downloading">Downloading update… %1$d%%</string>
+    <string name="updates_verifying">Verifying SHA-256 and APK signature…</string>
+    <string name="updates_ready">Update v%1$s verified and ready to install.</string>
+    <string name="updates_install_button">Install update</string>
+    <string name="updates_download_failed">Download or verification failed. Try again.</string>
+    <string name="updates_signature_mismatch">Update rejected: APK signature or version check failed.</string>
+    <string name="updates_install_permission">Allow installing updates from Mouse Volume, then tap Install update again.</string>
+    <string name="updates_install_unavailable">Android package installer is unavailable on this device.</string>
+    <string name="updates_open_releases">GitHub Releases</string>
+    <string name="action_cancel">Cancel</string>
+</resources>

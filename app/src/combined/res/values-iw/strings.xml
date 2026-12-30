@@ -1,0 +1,43 @@
+<resources>
+    <string name="desc_volume_up">הגברת עוצמת המדיה בשלב אחד</string>
+    <string name="desc_volume_down">הנמכת עוצמת המדיה בשלב אחד</string>
+    <string name="desc_play_pause">הפעלה או השהיה של המדיה הפעילה</string>
+    <string name="desc_mute">השתקה או ביטול השתקה של המדיה</string>
+    <string name="desc_next_track">מעבר לרצועה או לסרטון הבא</string>
+    <string name="desc_previous_track">חזרה לרצועה הקודמת</string>
+    <string name="desc_fast_forward">הרצה קדימה במדיה הפעילה</string>
+    <string name="desc_rewind">הרצה אחורה במדיה הפעילה</string>
+    <string name="desc_stop">עצירת הניגון הפעיל</string>
+    <string name="desc_play">הפעלת ניגון בלבד</string>
+    <string name="desc_pause">השהיית ניגון בלבד</string>
+
+    <string name="hub_subtitle">גרסה %1$s · %2$d מתוך %3$d קיצורים פעילים</string>
+    <string name="section_default_shortcuts">קיצורי ברירת מחדל</string>
+    <string name="section_extra_shortcuts">קיצורי מדיה נוספים</string>
+    <string name="shortcuts_hint">קיצורים פעילים מופיעים במסך האפליקציות ובבורר כפתורי העכבר. הקש על שורה כדי לבדוק את הפעולה.</string>
+    <string name="action_test">בדיקה</string>
+    <string name="action_reset_defaults">איפוס לברירת מחדל</string>
+    <string name="toast_shortcut_tested">הופעל: %1$s</string>
+    <string name="toast_defaults_restored">הקיצורים אופסו לברירת המחדל</string>
+
+    <string name="updates_title">עדכוני אפליקציה</string>
+    <string name="updates_installed">גרסה מותקנת: v%1$s</string>
+    <string name="updates_idle">בדיקת עדכונים חתומים מהערוץ הראשי ב-GitHub Releases.</string>
+    <string name="updates_checking">בודק עדכונים ב-GitHub Releases…</string>
+    <string name="updates_up_to_date">האפליקציה מעודכנת (v%1$s).</string>
+    <string name="updates_available">עדכון זמין: v%1$s (%2$s)</string>
+    <string name="updates_rate_limited">הגעת למגבלת הבקשות של GitHub. נסה שוב מאוחר יותר.</string>
+    <string name="updates_check_failed">לא ניתן לבדוק עדכונים. בדוק חיבור אינטרנט ונסה שוב.</string>
+    <string name="updates_check_button">בדוק עדכונים</string>
+    <string name="updates_download_button">הורד עדכון</string>
+    <string name="updates_downloading">מוריד עדכון… %1$d%%</string>
+    <string name="updates_verifying">מאמת SHA-256 וחתימת APK…</string>
+    <string name="updates_ready">עדכון v%1$s אומת ומוכן להתקנה.</string>
+    <string name="updates_install_button">התקן עדכון</string>
+    <string name="updates_download_failed">ההורדה או האימות נכשלו. נסה שוב.</string>
+    <string name="updates_signature_mismatch">העדכון נדחה: חתימת ה-APK או הגרסה לא תואמות.</string>
+    <string name="updates_install_permission">אשר התקנת עדכונים מ-Mouse Volume ולאחר מכן לחץ שוב על התקן עדכון.</string>
+    <string name="updates_install_unavailable">מתקין החבילות של אנדרואיד אינו זמין במכשיר זה.</string>
+    <string name="updates_open_releases">GitHub Releases</string>
+    <string name="action_cancel">ביטול</string>
+</resources>
