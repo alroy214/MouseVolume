@@ -26,7 +26,11 @@ internal data class AppRelease(
 ) {
     val tag: String get() = "v$version"
     val releaseUrl: String get() = "${AppUpdateChecker.RELEASES_URL}/tag/$tag"
-    val downloadUrl: String get() = "${AppUpdateChecker.RELEASES_URL}/download/$tag/${AppUpdateChecker.APK_ASSET_NAME}"
+    val combinedAssetName: String
+        get() = assets["combined"]?.name ?: AppUpdateChecker.versionedAssetName("combined", tag)
+    val downloadUrl: String
+        get() = assets["combined"]?.downloadUrl
+            ?: "${AppUpdateChecker.RELEASES_URL}/download/$tag/$combinedAssetName"
 
     fun assetForFlavor(flavorId: String): ReleaseAsset? = assets[flavorId]
 }
@@ -36,7 +40,7 @@ internal class UpdateRateLimited : IOException("GitHub API rate limit reached")
 internal object AppUpdateChecker {
     private const val LATEST_API_URL = "https://api.github.com/repos/alroy214/MouseVolume/releases/latest"
     const val RELEASES_URL = "https://github.com/alroy214/MouseVolume/releases"
-    const val APK_ASSET_NAME = "app-combined-release.apk"
+    const val LEGACY_COMBINED_ASSET_NAME = "app-combined-release.apk"
 
     private val knownFlavors = setOf(
         "combined",
@@ -62,6 +66,10 @@ internal object AppUpdateChecker {
     private const val DATE_LIMIT = 40
     private const val HTTP_RATE_LIMIT = 429
 
+    fun versionedAssetName(flavorId: String, tag: String): String = "MouseVolume-$flavorId-$tag.apk"
+
+    fun legacyAssetName(flavorId: String): String = "app-$flavorId-release.apk"
+
     fun fetchLatestRelease(store: AppUpdateStore): AppRelease? {
         return try {
             fetchViaRestApi(store)
@@ -72,8 +80,7 @@ internal object AppUpdateChecker {
 
     /**
      * Resolves a standalone add-on APK from the latest official release.
-     * Uses cached/API asset metadata (with SHA-256) when available, and falls back
-     * to HTTPS HEAD probing when api.github.com is rate-limited.
+     * Prefers versioned MouseVolume-<flavor>-v<version>.apk and falls back to legacy app-<flavor>-release.apk.
      */
     fun resolveAddonAsset(
         flavorId: String,
@@ -83,16 +90,25 @@ internal object AppUpdateChecker {
         val release = knownRelease ?: fetchLatestRelease(store)?.also(store::saveLatest) ?: return null
         release.assetForFlavor(flavorId)?.let { return release.version to it }
 
-        val assetName = "app-$flavorId-release.apk"
-        val downloadUrl = "$RELEASES_URL/download/${release.tag}/$assetName"
-        val size = resolveHttpsContentLength(downloadUrl) ?: return null
-        if (!UpdateApkPolicy.validSize(size)) return null
-        return release.version to ReleaseAsset(
-            name = assetName,
-            downloadUrl = downloadUrl,
-            bytes = size,
-            sha256 = null
-        )
+        val asset = probeAssetWithFallback(flavorId, release.tag) ?: return null
+        return release.version to asset
+    }
+
+    private fun probeAssetWithFallback(flavorId: String, tag: String): ReleaseAsset? {
+        val candidates = listOf(versionedAssetName(flavorId, tag), legacyAssetName(flavorId))
+        for (assetName in candidates) {
+            val downloadUrl = "$RELEASES_URL/download/$tag/$assetName"
+            val size = resolveHttpsContentLength(downloadUrl) ?: continue
+            if (UpdateApkPolicy.validSize(size)) {
+                return ReleaseAsset(
+                    name = assetName,
+                    downloadUrl = downloadUrl,
+                    bytes = size,
+                    sha256 = null
+                )
+            }
+        }
+        return null
     }
 
     private fun fetchViaRestApi(store: AppUpdateStore): AppRelease? {
@@ -171,17 +187,13 @@ internal object AppUpdateChecker {
         if (!tag.startsWith("v")) return null
         val version = StableReleaseVersion.parse(tag) ?: return null
 
-        val downloadUrl = "$RELEASES_URL/download/$tag/$APK_ASSET_NAME"
-        val size = resolveHttpsContentLength(downloadUrl) ?: return null
-        if (!UpdateApkPolicy.validSize(size)) return null
-
-        val combinedAsset = ReleaseAsset(APK_ASSET_NAME, downloadUrl, size, null)
+        val combinedAsset = probeAssetWithFallback("combined", tag) ?: return null
         return AppRelease(
             version = version,
             title = "MouseVolume $version",
             notes = "",
             publishedAt = "",
-            bytes = size,
+            bytes = combinedAsset.bytes,
             sha256 = null,
             assets = mapOf("combined" to combinedAsset)
         )
@@ -263,12 +275,19 @@ internal object AppUpdateChecker {
     }
 
     private fun parseAssets(assets: JSONArray, tag: String): Map<String, ReleaseAsset> {
-        val result = linkedMapOf<String, ReleaseAsset>()
+        val versioned = linkedMapOf<String, ReleaseAsset>()
+        val legacy = linkedMapOf<String, ReleaseAsset>()
+        val versionedSuffix = "-$tag.apk"
         for (index in 0 until assets.length()) {
             val entry = assets.optJSONObject(index) ?: continue
             val name = entry.optString("name")
-            if (!name.startsWith("app-") || !name.endsWith("-release.apk")) continue
-            val flavor = name.removePrefix("app-").removeSuffix("-release.apk")
+            val (flavor, isVersioned) = when {
+                name.startsWith("MouseVolume-") && name.endsWith(versionedSuffix) ->
+                    name.removePrefix("MouseVolume-").removeSuffix(versionedSuffix) to true
+                name.startsWith("app-") && name.endsWith("-release.apk") ->
+                    name.removePrefix("app-").removeSuffix("-release.apk") to false
+                else -> continue
+            }
             if (flavor !in knownFlavors) continue
 
             val expectedUrl = "$RELEASES_URL/download/$tag/$name"
@@ -282,9 +301,17 @@ internal object AppUpdateChecker {
             val rawDigest = entry.optString("digest").takeUnless { it.isBlank() || it == "null" }
             val sha = rawDigest?.let(UpdateApkPolicy::sha256)
             if (rawDigest != null && sha == null) continue
-            result[flavor] = ReleaseAsset(name, expectedUrl, size, sha)
+            val parsed = ReleaseAsset(name, expectedUrl, size, sha)
+            if (isVersioned) {
+                versioned[flavor] = parsed
+            } else {
+                legacy[flavor] = parsed
+            }
         }
-        return result
+        val merged = linkedMapOf<String, ReleaseAsset>()
+        merged.putAll(legacy)
+        merged.putAll(versioned)
+        return merged
     }
 }
 
