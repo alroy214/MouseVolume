@@ -89,8 +89,8 @@ jobs:
             tag="preview-pr-$PR_NUMBER"
             title="MouseVolume $version preview (PR #$PR_NUMBER)"
           else
-            tag="preview-latest"
-            title="MouseVolume $version preview (latest build)"
+            tag="dev-main"
+            title="Dev build · main (v$version)"
           fi
 
           base_url="https://github.com/$GH_REPO/releases/download/$tag"

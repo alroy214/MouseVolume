@@ -74,7 +74,7 @@ If a picker only lets you select one entry per app package (such as Samsung `Cmd
 
 Use JDK 17, Android SDK Platform 35, and Gradle 8.9. Open the project directory in Android Studio and select an installed Gradle 8.9 distribution if prompted. The Gradle wrapper JAR is intentionally not bundled. With Gradle 8.9 installed, run `gradle wrapper --gradle-version 8.9` to generate the wrapper, or run `gradle :app:assembleDebug` directly.
 
-The 12 product flavors are `combined`, `up`, `down`, `playpause`, `mute`, `next`, `previous`, `fastforward`, `rewind`, `stop`, `play`, and `pause`. On same-repository pull requests, pushes to `main`, or manual dispatch, GitHub Actions builds, checks, and publishes all 12 non-debuggable APKs signed with the permanent MouseVolume key directly (without ZIP packaging) as a rolling pre-release (`preview-pr-<number>` or `preview-latest`), so preview installs update in place. Fork pull requests fall back to debug verification without signing secrets.
+The 12 product flavors are `combined`, `up`, `down`, `playpause`, `mute`, `next`, `previous`, `fastforward`, `rewind`, `stop`, `play`, and `pause`. On same-repository pull requests, pushes to `main`, or manual dispatch, GitHub Actions builds, checks, and publishes all 12 non-debuggable APKs signed with the permanent MouseVolume key directly (without ZIP packaging) as a rolling pre-release (`preview-pr-<number>` or `dev-main`), so preview installs update in place. Fork pull requests fall back to debug verification without signing secrets.
 
 The project targets Android API 35 and uses Kotlin and Android APIs without additional runtime libraries beyond the Kotlin standard library.
 
