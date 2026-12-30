@@ -11,4 +11,9 @@
     <string name="stop" translatable="false">Stop</string>
     <string name="play" translatable="false">Play</string>
     <string name="pause" translatable="false">Pause</string>
+
+    <string name="keybind_badge">Temporary key-bind mode (APP1–APP3)</string>
+    <string name="keybind_instructions">1. Keep this window focused and press and hold Fn + APP1 / APP2 / APP3 for 3 seconds to bind %1$s.\n2. Once Samsung saves the shortcut, tap Close below or turn off binding from Mouse Volume.</string>
+    <string name="keybind_note">When closed, pressing the key runs the action silently in the background without opening a window.</string>
+    <string name="keybind_done">Done &amp; close</string>
 </resources>

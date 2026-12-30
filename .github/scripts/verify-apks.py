@@ -48,6 +48,7 @@ STANDALONE_ACTIVITIES = {
 expected = {
     "combined": {
         "package": "dev.mousevolume",
+        "launcher_activities": ["MainActivity", *STANDALONE_ACTIVITIES.values()],
         "activities": ["MainActivity", *STANDALONE_ACTIVITIES.values()],
         "permissions": {
             "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -62,7 +63,8 @@ expected = {
 for variant, activity in STANDALONE_ACTIVITIES.items():
     expected[variant] = {
         "package": f"dev.mousevolume.{variant}",
-        "activities": [activity],
+        "launcher_activities": [activity],
+        "activities": [activity, "KeyBindActivity"],
         "permissions": {"android.permission.MODIFY_AUDIO_SETTINGS"},
         "providers": [],
         "icons": CORE_ICONS,
@@ -112,11 +114,14 @@ for variant, spec in expected.items():
         [str(tools / "aapt"), "dump", "xmltree", str(apk), "AndroidManifest.xml"],
         text=True,
     )
+    launcher_activities = spec["launcher_activities"]
     activities = spec["activities"]
-    assert sum("android.intent.category.LAUNCHER" in line for line in manifest.splitlines()) == len(activities), manifest
+    assert sum("android.intent.category.LAUNCHER" in line for line in manifest.splitlines()) == len(launcher_activities), manifest
     assert manifest.count("E: activity ") == len(activities), manifest
     for activity in activities:
         assert f"dev.mousevolume.{activity}" in manifest, manifest
+    if variant == "combined":
+        assert "dev.mousevolume.KeyBindActivity" not in manifest, manifest
 
     for component in ("service", "receiver", "activity-alias"):
         assert f"E: {component} " not in manifest, manifest
@@ -127,8 +132,8 @@ for variant, spec in expected.items():
         assert provider in manifest, manifest
 
     print(
-        f"VERIFIED {variant}: {spec['package']}, {len(activities)} launcher(s), "
-        f"signature valid, permissions={sorted(declared_permissions)}"
+        f"VERIFIED {variant}: {spec['package']}, {len(launcher_activities)} launcher(s), "
+        f"{len(activities)} activit(y/ies), signature valid, permissions={sorted(declared_permissions)}"
     )
 
 assert len(certificates) == 1, certificates
