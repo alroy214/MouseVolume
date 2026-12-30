@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -694,21 +695,34 @@ class MainActivity : Activity() {
         updateSubtitle()
     }
 
+    private fun targetAddonVersion(release: AppRelease?): StableReleaseVersion? {
+        val fromRelease = release?.version
+        val fromHub = installedVersion
+        return when {
+            fromRelease != null && fromHub != null -> if (fromRelease >= fromHub) fromRelease else fromHub
+            else -> fromRelease ?: fromHub
+        }
+    }
+
     private fun isAddonOutdated(mode: ShortcutMode, release: AppRelease?): Boolean {
-        if (release == null) return false
+        val targetVer = targetAddonVersion(release) ?: return false
         val installed = mode.installedAddonIdentity(this) ?: return false
         val installedVer = StableReleaseVersion.parse(installed.versionName) ?: return false
-        return release.version > installedVer &&
-            (release.assets.isEmpty() || release.assetForFlavor(mode.id) != null)
+        if (targetVer <= installedVer) return false
+        val addonAssetsEnumerated = release != null &&
+            release.version == targetVer &&
+            release.assets.keys.any { it != "combined" }
+        return !addonAssetsEnumerated || release?.assetForFlavor(mode.id) != null
     }
 
     private fun outdatedAddons(): List<ShortcutMode> {
-        val release = latestRelease ?: return emptyList()
+        val release = latestRelease
         return ShortcutModes.all.filter { isAddonOutdated(it, release) }
     }
 
     private fun refreshAddonButtons() {
         val release = latestRelease
+        val targetVer = targetAddonVersion(release)
         for ((mode, pill) in addonButtonByMode) {
             val bindPill = bindKeyButtonByMode[mode]
             val installed = mode.installedAddonIdentity(this)
@@ -743,9 +757,9 @@ class MainActivity : Activity() {
             val hasUpdate = isAddonOutdated(mode, release)
 
             when {
-                hasUpdate && release != null -> {
+                hasUpdate && targetVer != null -> {
                     stylePill(pill, palette.accent, palette.accentText)
-                    pill.text = getString(R.string.addon_update, release.version.toString())
+                    pill.text = getString(R.string.addon_update, targetVer.toString())
                 }
                 installed != null -> {
                     stylePill(pill, palette.successBg, palette.successText)
@@ -759,6 +773,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun hasKeyBindActivity(packageName: String): Boolean {
+        val component = ComponentName(packageName, KeyBindActivity::class.java.name)
+        return try {
+            @Suppress("DEPRECATION")
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getActivityInfo(component, PackageManager.ComponentInfoFlags.of(0L))
+            } else {
+                packageManager.getActivityInfo(component, 0)
+            }
+            info.exported && info.enabled
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
     private fun onBindKeyPillClick(mode: ShortcutMode) {
         if (activeBindMode == mode) {
             closeBindMode(mode, showToast = true)
@@ -768,15 +797,16 @@ class MainActivity : Activity() {
             closeBindMode(previous, showToast = false)
         }
 
+        if (!hasKeyBindActivity(mode.addonPackageName)) {
+            Toast.makeText(this, R.string.addon_bind_key_update_required, Toast.LENGTH_LONG).show()
+            return
+        }
+
         lastBindNonce = maxOf(System.currentTimeMillis(), lastBindNonce + 1L)
         val bindIntent = Intent(KeyBindActivity.ACTION_BIND_KEY).apply {
             component = ComponentName(mode.addonPackageName, KeyBindActivity::class.java.name)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             putExtra(KeyBindActivity.EXTRA_BIND_NONCE, lastBindNonce)
-        }
-        if (packageManager.resolveActivity(bindIntent, 0) == null) {
-            Toast.makeText(this, R.string.addon_bind_key_update_required, Toast.LENGTH_LONG).show()
-            return
         }
 
         try {
@@ -900,7 +930,8 @@ class MainActivity : Activity() {
 
         val appContext = applicationContext
         val label = getString(mode.labelRes)
-        val cachedRelease = latestRelease
+        val hubVersion = installedVersion
+        val cachedRelease = latestRelease?.takeIf { hubVersion == null || it.version >= hubVersion }
         executor.execute {
             try {
                 val resolved = AppUpdateChecker.resolveAddonAsset(mode.id, cachedRelease, store)

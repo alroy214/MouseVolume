@@ -9,8 +9,8 @@ android {
         applicationId = "dev.mousevolume"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.2.3"
+        versionCode = 10
+        versionName = "1.2.4"
     }
     val releaseStore = System.getenv("MOUSEVOLUME_KEYSTORE_PATH")
     signingConfigs {
