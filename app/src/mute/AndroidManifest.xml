@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/mute" android:icon="@mipmap/ic_mute"
+        tools:replace="android:label,android:icon">
+        <activity android:name="dev.mousevolume.MuteActivity"
+            android:exported="true" android:label="@string/mute" android:icon="@mipmap/ic_mute"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="${applicationId}.mute">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

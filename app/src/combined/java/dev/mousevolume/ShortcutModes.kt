@@ -49,6 +49,13 @@ internal data class ShortcutMode(
         )
     }
 
+    val addonPackageName: String get() = "dev.mousevolume.$id"
+
+    val addonAssetName: String get() = "app-$id-release.apk"
+
+    fun installedAddonIdentity(context: Context): UpdateApkIdentity? =
+        UpdateApkPolicy.installedPackageIdentity(context, addonPackageName)
+
     fun trigger(context: Context) {
         context.getSystemService(AudioManager::class.java)?.let(action)
     }

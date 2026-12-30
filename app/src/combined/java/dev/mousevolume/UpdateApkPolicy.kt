@@ -65,6 +65,19 @@ internal object UpdateApkPolicy {
             installed.currentSigners.isNotEmpty() &&
             candidate.currentSigners == installed.currentSigners
 
+    fun matchesAddon(
+        installedHub: UpdateApkIdentity,
+        installedAddon: UpdateApkIdentity?,
+        candidate: UpdateApkIdentity,
+        expectedPackageName: String,
+        expectedVersionName: String
+    ): Boolean =
+        candidate.packageName == expectedPackageName &&
+            candidate.versionName == expectedVersionName &&
+            installedHub.currentSigners.isNotEmpty() &&
+            candidate.currentSigners == installedHub.currentSigners &&
+            (installedAddon == null || candidate.versionCode >= installedAddon.versionCode)
+
     fun copyExact(
         input: InputStream,
         output: OutputStream,
@@ -96,16 +109,23 @@ internal object UpdateApkPolicy {
         }
     }
 
+    fun installedIdentity(context: Context): UpdateApkIdentity =
+        installedPackageIdentity(context, context.packageName)
+            ?: throw IOException("Installed package info unavailable")
+
     @Suppress("DEPRECATION")
-    fun installedIdentity(context: Context): UpdateApkIdentity {
+    fun installedPackageIdentity(context: Context, packageName: String): UpdateApkIdentity? {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {
             PackageManager.GET_SIGNATURES
         }
-        val info = pm.getPackageInfo(context.packageName, flags)
-        return info.toIdentity()
+        return try {
+            pm.getPackageInfo(packageName, flags).toIdentity()
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
     }
 
     @Suppress("DEPRECATION")

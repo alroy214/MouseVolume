@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/rewind" android:icon="@mipmap/ic_rewind"
+        tools:replace="android:label,android:icon">
+        <activity android:name="dev.mousevolume.RewindActivity"
+            android:exported="true" android:label="@string/rewind" android:icon="@mipmap/ic_rewind"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="${applicationId}.rewind">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

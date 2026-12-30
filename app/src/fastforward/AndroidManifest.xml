@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/fast_forward" android:icon="@mipmap/ic_fast_forward"
+        tools:replace="android:label,android:icon">
+        <activity android:name="dev.mousevolume.FastForwardActivity"
+            android:exported="true" android:label="@string/fast_forward" android:icon="@mipmap/ic_fast_forward"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="${applicationId}.fastforward">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

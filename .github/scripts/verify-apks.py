@@ -1,4 +1,4 @@
-"""Check APKs without claiming device compatibility."""
+"""Check all 12 APKs without claiming device compatibility."""
 import os
 from pathlib import Path
 import re
@@ -16,9 +16,10 @@ version_code = re.search(r"versionCode = (\d+)", config).group(1)
 
 tools = Path(os.environ["ANDROID_HOME"]) / "build-tools" / "35.0.0"
 
-CORE_ICONS = ("ic_volume_up", "ic_volume_down", "ic_play_pause")
-COMBINED_EXTRA_ICONS = (
-    "ic_app",
+CORE_ICONS = (
+    "ic_volume_up",
+    "ic_volume_down",
+    "ic_play_pause",
     "ic_mute",
     "ic_next",
     "ic_previous",
@@ -28,26 +29,26 @@ COMBINED_EXTRA_ICONS = (
     "ic_play",
     "ic_pause",
 )
+COMBINED_EXTRA_ICONS = ("ic_app",)
 
-COMBINED_ACTIVITIES = [
-    "MainActivity",
-    "VolumeUpActivity",
-    "VolumeDownActivity",
-    "PlayPauseActivity",
-    "MuteActivity",
-    "NextTrackActivity",
-    "PreviousTrackActivity",
-    "FastForwardActivity",
-    "RewindActivity",
-    "StopActivity",
-    "PlayActivity",
-    "PauseActivity",
-]
+STANDALONE_ACTIVITIES = {
+    "up": "VolumeUpActivity",
+    "down": "VolumeDownActivity",
+    "playpause": "PlayPauseActivity",
+    "mute": "MuteActivity",
+    "next": "NextTrackActivity",
+    "previous": "PreviousTrackActivity",
+    "fastforward": "FastForwardActivity",
+    "rewind": "RewindActivity",
+    "stop": "StopActivity",
+    "play": "PlayActivity",
+    "pause": "PauseActivity",
+}
 
 expected = {
     "combined": {
         "package": "dev.mousevolume",
-        "activities": COMBINED_ACTIVITIES,
+        "activities": ["MainActivity", *STANDALONE_ACTIVITIES.values()],
         "permissions": {
             "android.permission.MODIFY_AUDIO_SETTINGS",
             "android.permission.INTERNET",
@@ -56,28 +57,16 @@ expected = {
         "providers": ["dev.mousevolume.UpdateApkProvider"],
         "icons": CORE_ICONS + COMBINED_EXTRA_ICONS,
     },
-    "up": {
-        "package": "dev.mousevolume.up",
-        "activities": ["VolumeUpActivity"],
-        "permissions": {"android.permission.MODIFY_AUDIO_SETTINGS"},
-        "providers": [],
-        "icons": CORE_ICONS,
-    },
-    "down": {
-        "package": "dev.mousevolume.down",
-        "activities": ["VolumeDownActivity"],
-        "permissions": {"android.permission.MODIFY_AUDIO_SETTINGS"},
-        "providers": [],
-        "icons": CORE_ICONS,
-    },
-    "playpause": {
-        "package": "dev.mousevolume.playpause",
-        "activities": ["PlayPauseActivity"],
-        "permissions": {"android.permission.MODIFY_AUDIO_SETTINGS"},
-        "providers": [],
-        "icons": CORE_ICONS,
-    },
 }
+
+for variant, activity in STANDALONE_ACTIVITIES.items():
+    expected[variant] = {
+        "package": f"dev.mousevolume.{variant}",
+        "activities": [activity],
+        "permissions": {"android.permission.MODIFY_AUDIO_SETTINGS"},
+        "providers": [],
+        "icons": CORE_ICONS,
+    }
 
 for variant, spec in expected.items():
     apk = Path(f"app/build/outputs/apk/{variant}/{mode}/app-{variant}-{mode}.apk")
@@ -144,6 +133,6 @@ for variant, spec in expected.items():
 
 assert len(certificates) == 1, certificates
 print(
-    f"All four {mode} APKs verified at {version_name} ({version_code}). "
+    f"All {len(expected)} {mode} APKs verified at {version_name} ({version_code}). "
     "New APK device behavior is not tested by CI."
 )
