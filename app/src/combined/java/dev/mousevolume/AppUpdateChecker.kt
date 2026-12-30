@@ -24,41 +24,48 @@ internal data class AppRelease(
 internal class UpdateRateLimited : IOException("GitHub API rate limit reached")
 
 internal object AppUpdateChecker {
-    private const val API_URL = "https://api.github.com/repos/alroy214/MouseVolume/releases"
+    private const val LATEST_API_URL = "https://api.github.com/repos/alroy214/MouseVolume/releases/latest"
     const val RELEASES_URL = "https://github.com/alroy214/MouseVolume/releases"
     const val APK_ASSET_NAME = "app-combined-release.apk"
 
     private const val TIMEOUT_MS = 8_000
-    private const val MAX_RESPONSE_CHARS = 2 * 1024 * 1024
+    private const val MAX_REDIRECTS = 5
+    private const val MAX_RESPONSE_CHARS = 1 * 1024 * 1024
     private const val BUFFER_CHARS = 4_096
-    private const val PAGE_SIZE = 20
-    private const val MAX_PAGES = 3
     private const val TITLE_LIMIT = 200
     private const val NOTES_LIMIT = 6_000
     private const val DATE_LIMIT = 40
     private const val HTTP_RATE_LIMIT = 429
 
-    fun fetchLatestRelease(): AppRelease? {
-        val found = mutableListOf<AppRelease>()
-        for (page in 1..MAX_PAGES) {
-            val releases = JSONArray(request("$API_URL?per_page=$PAGE_SIZE&page=$page"))
-            for (index in 0 until releases.length()) {
-                parseRelease(releases.getJSONObject(index))?.let(found::add)
-            }
-            if (releases.length() < PAGE_SIZE) break
+    fun fetchLatestRelease(store: AppUpdateStore): AppRelease? {
+        return try {
+            fetchViaRestApi(store)
+        } catch (_: UpdateRateLimited) {
+            fetchViaWebRedirect()
         }
-        return found.maxByOrNull { it.version }
     }
 
-    private fun request(endpoint: String): String {
-        val connection = URL(endpoint).openConnection() as HttpURLConnection
+    private fun fetchViaRestApi(store: AppUpdateStore): AppRelease? {
+        val connection = URL(LATEST_API_URL).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "MouseVolume-Update-Check")
+            val cachedEtag = store.loadEtag()
+            val cachedRelease = store.loadLatest()
+            if (!cachedEtag.isNullOrBlank() && cachedRelease != null) {
+                connection.setRequestProperty("If-None-Match", cachedEtag)
+            }
             val status = connection.responseCode
+            if (status == HttpURLConnection.HTTP_NOT_MODIFIED && cachedRelease != null) {
+                return cachedRelease
+            }
+            if (status == HttpURLConnection.HTTP_NOT_FOUND) {
+                store.saveEtag(null)
+                return null
+            }
             if (status == HTTP_RATE_LIMIT ||
                 (status == HttpURLConnection.HTTP_FORBIDDEN &&
                     connection.getHeaderField("X-RateLimit-Remaining") == "0")
@@ -68,10 +75,104 @@ internal object AppUpdateChecker {
             if (status != HttpURLConnection.HTTP_OK) {
                 throw IOException("Release metadata unavailable (HTTP $status)")
             }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use(::readMetadata)
+            val etag = connection.getHeaderField("ETag")
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use(::readMetadata)
+            val parsed = parseRelease(JSONObject(body))
+            store.saveEtag(etag)
+            return parsed
         } finally {
             connection.disconnect()
         }
+    }
+
+    /**
+     * Fallback when unauthenticated api.github.com hits the 60 req/hr shared-IP limit:
+     * resolves the latest stable tag via github.com's redirect and verifies APK size via HEAD.
+     * Downloaded APK integrity is still strictly enforced by HTTPS + signing certificate match.
+     */
+    private fun fetchViaWebRedirect(): AppRelease? {
+        val connection = URL("$RELEASES_URL/latest").openConnection() as HttpURLConnection
+        val location = try {
+            connection.connectTimeout = TIMEOUT_MS
+            connection.readTimeout = TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "MouseVolume-Update-Check")
+            val status = connection.responseCode
+            if (status == HTTP_RATE_LIMIT) throw UpdateRateLimited()
+            if (status == HttpURLConnection.HTTP_NOT_FOUND) return null
+            if (status !in listOf(
+                    HttpURLConnection.HTTP_MOVED_PERM,
+                    HttpURLConnection.HTTP_MOVED_TEMP,
+                    HttpURLConnection.HTTP_SEE_OTHER,
+                    307,
+                    308
+                )
+            ) {
+                throw IOException("Latest release redirect unavailable (HTTP $status)")
+            }
+            connection.getHeaderField("Location").orEmpty()
+        } finally {
+            connection.disconnect()
+        }
+
+        val prefix = "$RELEASES_URL/tag/"
+        if (!location.startsWith(prefix)) return null
+        val tag = location.removePrefix(prefix).substringBefore('?').substringBefore('#')
+        if (!tag.startsWith("v")) return null
+        val version = StableReleaseVersion.parse(tag) ?: return null
+
+        val downloadUrl = "$RELEASES_URL/download/$tag/$APK_ASSET_NAME"
+        val size = resolveHttpsContentLength(downloadUrl) ?: return null
+        if (!UpdateApkPolicy.validSize(size)) return null
+
+        return AppRelease(
+            version = version,
+            title = "MouseVolume $version",
+            notes = "",
+            publishedAt = "",
+            bytes = size,
+            sha256 = null
+        )
+    }
+
+    private fun resolveHttpsContentLength(initialUrl: String): Long? {
+        var current = URL(initialUrl)
+        repeat(MAX_REDIRECTS + 1) {
+            if (current.protocol != "https") {
+                throw UpdateIntegrityException("Non-HTTPS release URL rejected")
+            }
+            val connection = current.openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "HEAD"
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("User-Agent", "MouseVolume-Update-Check")
+                val status = connection.responseCode
+                if (status in listOf(
+                        HttpURLConnection.HTTP_MOVED_PERM,
+                        HttpURLConnection.HTTP_MOVED_TEMP,
+                        HttpURLConnection.HTTP_SEE_OTHER,
+                        307,
+                        308
+                    )
+                ) {
+                    val next = connection.getHeaderField("Location")
+                    if (next.isNullOrBlank()) return null
+                    current = URL(current, next)
+                } else if (status == HttpURLConnection.HTTP_OK) {
+                    val length = connection.contentLengthLong
+                    return length.takeIf { it > 0L }
+                } else if (status == HttpURLConnection.HTTP_NOT_FOUND) {
+                    return null
+                } else {
+                    throw IOException("Release asset probe failed (HTTP $status)")
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        return null
     }
 
     private fun readMetadata(reader: Reader): String {
@@ -158,6 +259,14 @@ internal class AppUpdateStore(context: Context) {
         )
     }
 
+    fun saveEtag(etag: String?) {
+        val editor = prefs.edit()
+        if (etag.isNullOrBlank()) editor.remove(KEY_ETAG) else editor.putString(KEY_ETAG, etag)
+        editor.apply()
+    }
+
+    fun loadEtag(): String? = prefs.getString(KEY_ETAG, null)?.takeIf { it.isNotBlank() }
+
     fun hasChecked(): Boolean = prefs.getLong(KEY_CHECKED_AT, 0L) > 0L
 
     companion object {
@@ -169,5 +278,6 @@ internal class AppUpdateStore(context: Context) {
         private const val KEY_PUBLISHED = "published"
         private const val KEY_BYTES = "bytes"
         private const val KEY_SHA = "sha256"
+        private const val KEY_ETAG = "etag"
     }
 }

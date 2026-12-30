@@ -574,7 +574,7 @@ class MainActivity : Activity() {
 
         executor.execute {
             val outcome: () -> Unit = try {
-                val latest = AppUpdateChecker.fetchLatestRelease()
+                val latest = AppUpdateChecker.fetchLatestRelease(store)
                 store.saveLatest(latest)
                 val ready = latest != null &&
                     isNewerThanInstalled(latest) &&
