@@ -4,6 +4,17 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
+        <package android:name="dev.mousevolume.up" />
+        <package android:name="dev.mousevolume.down" />
+        <package android:name="dev.mousevolume.playpause" />
+        <package android:name="dev.mousevolume.mute" />
+        <package android:name="dev.mousevolume.next" />
+        <package android:name="dev.mousevolume.previous" />
+        <package android:name="dev.mousevolume.fastforward" />
+        <package android:name="dev.mousevolume.rewind" />
+        <package android:name="dev.mousevolume.stop" />
+        <package android:name="dev.mousevolume.play" />
+        <package android:name="dev.mousevolume.pause" />
         <intent>
             <action android:name="android.intent.action.INSTALL_PACKAGE" />
             <data android:scheme="content" />

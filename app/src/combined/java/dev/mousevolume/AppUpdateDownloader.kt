@@ -21,11 +21,14 @@ import java.net.URL
 internal object UpdateApkFiles {
     private const val DIR_NAME = "verified-updates"
     const val APK_FILE_NAME = "update.apk"
+    const val ADDON_FILE_NAME = "addon.apk"
     private const val STAGING_FILE_NAME = "update.apk.tmp"
+    private const val ADDON_STAGING_FILE_NAME = "addon.apk.tmp"
     private const val META_PREFS = "mousevolume_update_file"
     private const val KEY_VERSION = "verified_version"
     private const val KEY_INSTALLED_CODE = "installed_version_code"
     private const val KEY_VERIFIED_AT = "verified_at"
+    private const val KEY_ADDON_DISPLAY_NAME = "addon_display_name"
     private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
 
     fun directory(context: Context): File =
@@ -34,6 +37,10 @@ internal object UpdateApkFiles {
     fun verifiedApk(context: Context): File = File(directory(context), APK_FILE_NAME)
 
     fun stagingApk(context: Context): File = File(directory(context), STAGING_FILE_NAME)
+
+    fun verifiedAddonApk(context: Context): File = File(directory(context), ADDON_FILE_NAME)
+
+    fun stagingAddonApk(context: Context): File = File(directory(context), ADDON_STAGING_FILE_NAME)
 
     fun hasReadyUpdate(context: Context, version: StableReleaseVersion): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
@@ -60,6 +67,19 @@ internal object UpdateApkFiles {
             .apply()
     }
 
+    fun setAddonDisplayName(context: Context, fileName: String) {
+        context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ADDON_DISPLAY_NAME, fileName)
+            .apply()
+    }
+
+    fun addonDisplayName(context: Context): String =
+        context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ADDON_DISPLAY_NAME, ADDON_FILE_NAME)
+            .orEmpty()
+            .ifBlank { ADDON_FILE_NAME }
+
     fun discardStale(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
         val verifiedAt = prefs.getLong(KEY_VERIFIED_AT, 0L)
@@ -70,12 +90,20 @@ internal object UpdateApkFiles {
             clearAll(context)
         } else {
             stagingApk(context).delete()
+            stagingAddonApk(context).delete()
         }
+    }
+
+    fun clearAddon(context: Context) {
+        verifiedAddonApk(context).delete()
+        stagingAddonApk(context).delete()
     }
 
     fun clearAll(context: Context) {
         verifiedApk(context).delete()
         stagingApk(context).delete()
+        verifiedAddonApk(context).delete()
+        stagingAddonApk(context).delete()
         context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
             .edit()
             .clear()
@@ -98,24 +126,14 @@ internal object AppUpdateDownloader {
         val verified = UpdateApkFiles.verifiedApk(context)
         staging.delete()
         try {
-            val connection = openHttpsWithRedirects(release.downloadUrl)
-            try {
-                FileOutputStream(staging).use { out ->
-                    connection.inputStream.use { input ->
-                        UpdateApkPolicy.copyExact(
-                            input = input,
-                            output = out,
-                            bytes = release.bytes,
-                            expectedSha = release.sha256,
-                            isCancelled = isCancelled,
-                            onProgress = onProgress
-                        )
-                    }
-                }
-            } finally {
-                connection.disconnect()
-            }
-
+            downloadExact(
+                url = release.downloadUrl,
+                bytes = release.bytes,
+                expectedSha = release.sha256,
+                target = staging,
+                isCancelled = isCancelled,
+                onProgress = onProgress
+            )
             if (isCancelled()) throw IOException("Download cancelled")
             onVerifying()
 
@@ -126,16 +144,94 @@ internal object AppUpdateDownloader {
                 throw UpdateIntegrityException("APK identity or signing certificate mismatch")
             }
 
-            if (verified.exists() && !verified.delete()) {
-                throw IOException("Could not replace previous cached update")
-            }
-            if (!staging.renameTo(verified)) {
-                throw IOException("Could not promote verified update")
-            }
+            promote(staging, verified)
             UpdateApkFiles.markVerified(context, release.version)
         } catch (t: Throwable) {
             staging.delete()
             throw t
+        }
+    }
+
+    fun downloadAndVerifyAddon(
+        context: Context,
+        version: StableReleaseVersion,
+        asset: ReleaseAsset,
+        expectedPackageName: String,
+        isCancelled: () -> Boolean,
+        onProgress: (Long) -> Unit,
+        onVerifying: () -> Unit
+    ) {
+        val staging = UpdateApkFiles.stagingAddonApk(context)
+        val verified = UpdateApkFiles.verifiedAddonApk(context)
+        staging.delete()
+        try {
+            downloadExact(
+                url = asset.downloadUrl,
+                bytes = asset.bytes,
+                expectedSha = asset.sha256,
+                target = staging,
+                isCancelled = isCancelled,
+                onProgress = onProgress
+            )
+            if (isCancelled()) throw IOException("Download cancelled")
+            onVerifying()
+
+            val installedHub = UpdateApkPolicy.installedIdentity(context)
+            val installedAddon = UpdateApkPolicy.installedPackageIdentity(context, expectedPackageName)
+            val candidate = UpdateApkPolicy.archiveIdentity(context, staging)
+                ?: throw UpdateIntegrityException("Invalid add-on APK archive")
+            if (!UpdateApkPolicy.matchesAddon(
+                    installedHub = installedHub,
+                    installedAddon = installedAddon,
+                    candidate = candidate,
+                    expectedPackageName = expectedPackageName,
+                    expectedVersionName = version.toString()
+                )
+            ) {
+                throw UpdateIntegrityException("Add-on identity or signing certificate mismatch")
+            }
+
+            promote(staging, verified)
+            UpdateApkFiles.setAddonDisplayName(context, asset.name)
+        } catch (t: Throwable) {
+            staging.delete()
+            throw t
+        }
+    }
+
+    private fun downloadExact(
+        url: String,
+        bytes: Long,
+        expectedSha: String?,
+        target: File,
+        isCancelled: () -> Boolean,
+        onProgress: (Long) -> Unit
+    ) {
+        val connection = openHttpsWithRedirects(url)
+        try {
+            FileOutputStream(target).use { out ->
+                connection.inputStream.use { input ->
+                    UpdateApkPolicy.copyExact(
+                        input = input,
+                        output = out,
+                        bytes = bytes,
+                        expectedSha = expectedSha,
+                        isCancelled = isCancelled,
+                        onProgress = onProgress
+                    )
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun promote(staging: File, verified: File) {
+        if (verified.exists() && !verified.delete()) {
+            throw IOException("Could not replace previous cached APK")
+        }
+        if (!staging.renameTo(verified)) {
+            throw IOException("Could not promote verified APK")
         }
     }
 
@@ -174,12 +270,16 @@ internal object AppUpdateDownloader {
     }
 }
 
-/** Private read-only provider exposing strictly the single verified update APK file. */
+/** Private read-only provider exposing strictly the verified hub update or add-on APK file. */
 class UpdateApkProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun getType(uri: Uri): String? =
-        if (uri.path == "/${UpdateApkFiles.APK_FILE_NAME}") APK_MIME else null
+        if (uri.path == "/${UpdateApkFiles.APK_FILE_NAME}" || uri.path == "/${UpdateApkFiles.ADDON_FILE_NAME}") {
+            APK_MIME
+        } else {
+            null
+        }
 
     override fun query(
         uri: Uri,
@@ -188,12 +288,17 @@ class UpdateApkProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor {
+        val ctx = context ?: throw FileNotFoundException("Provider context unavailable")
         val file = resolveVerifiedFile(uri)
+        val displayName = when (uri.path) {
+            "/${UpdateApkFiles.ADDON_FILE_NAME}" -> UpdateApkFiles.addonDisplayName(ctx)
+            else -> AppUpdateChecker.APK_ASSET_NAME
+        }
         val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         val cursor = MatrixCursor(cols, 1)
         val row = Array<Any?>(cols.size) { index ->
             when (cols[index]) {
-                OpenableColumns.DISPLAY_NAME -> AppUpdateChecker.APK_ASSET_NAME
+                OpenableColumns.DISPLAY_NAME -> displayName
                 OpenableColumns.SIZE -> file.length()
                 else -> null
             }
@@ -210,13 +315,15 @@ class UpdateApkProvider : ContentProvider() {
 
     private fun resolveVerifiedFile(uri: Uri): File {
         val ctx = context ?: throw FileNotFoundException("Provider context unavailable")
-        if (uri.path != "/${UpdateApkFiles.APK_FILE_NAME}") {
-            throw SecurityException("Unauthorized update URI")
+        val target = when (uri.path) {
+            "/${UpdateApkFiles.APK_FILE_NAME}" -> UpdateApkFiles.verifiedApk(ctx)
+            "/${UpdateApkFiles.ADDON_FILE_NAME}" -> UpdateApkFiles.verifiedAddonApk(ctx)
+            else -> throw SecurityException("Unauthorized update URI")
         }
         val dir = UpdateApkFiles.directory(ctx).canonicalFile
-        val file = UpdateApkFiles.verifiedApk(ctx).canonicalFile
+        val file = target.canonicalFile
         if (file.parentFile != dir || !file.isFile) {
-            throw FileNotFoundException("Verified update APK not found")
+            throw FileNotFoundException("Verified APK not found")
         }
         return file
     }
@@ -237,20 +344,21 @@ class UpdateApkProvider : ContentProvider() {
     companion object {
         const val APK_MIME = "application/vnd.android.package-archive"
 
-        fun uriFor(context: Context): Uri = Uri.Builder()
-            .scheme("content")
-            .authority("${context.packageName}.update-installer")
-            .appendPath(UpdateApkFiles.APK_FILE_NAME)
-            .build()
+        fun uriFor(context: Context, fileName: String = UpdateApkFiles.APK_FILE_NAME): Uri =
+            Uri.Builder()
+                .scheme("content")
+                .authority("${context.packageName}.update-installer")
+                .appendPath(fileName)
+                .build()
     }
 }
 
 internal object UpdateInstaller {
     @Suppress("DEPRECATION")
-    fun buildIntent(context: Context): Intent {
-        val uri = UpdateApkProvider.uriFor(context)
+    fun buildIntent(context: Context, fileName: String = UpdateApkFiles.APK_FILE_NAME): Intent {
+        val uri = UpdateApkProvider.uriFor(context, fileName)
         val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE, uri).apply {
-            clipData = ClipData.newRawUri("MouseVolume update", uri)
+            clipData = ClipData.newRawUri("MouseVolume package", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             putExtra(Intent.EXTRA_RETURN_RESULT, true)
         }
@@ -263,7 +371,7 @@ internal object UpdateInstaller {
         }
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, UpdateApkProvider.APK_MIME)
-            clipData = ClipData.newRawUri("MouseVolume update", uri)
+            clipData = ClipData.newRawUri("MouseVolume package", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val fallback = context.packageManager.resolveActivity(

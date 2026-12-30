@@ -34,14 +34,17 @@ jobs:
           trap 'rm -f "$MOUSEVOLUME_KEYSTORE_PATH"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$MOUSEVOLUME_KEYSTORE_PATH"
           unset KEYSTORE_B64
-          gradle --no-daemon :app:assembleCombinedRelease :app:assembleUpRelease :app:assembleDownRelease :app:assemblePlaypauseRelease :app:lintCombinedRelease :app:lintUpRelease :app:lintDownRelease :app:lintPlaypauseRelease
+          gradle --no-daemon :app:assembleRelease \
+            :app:lintCombinedRelease :app:lintUpRelease :app:lintDownRelease :app:lintPlaypauseRelease \
+            :app:lintMuteRelease :app:lintNextRelease :app:lintPreviousRelease :app:lintFastforwardRelease \
+            :app:lintRewindRelease :app:lintStopRelease :app:lintPlayRelease :app:lintPauseRelease
       - name: Verify non-debuggable signed APKs
         run: python3 .github/scripts/verify-apks.py release
       - name: Stage release APKs
         run: |
           set -euo pipefail
-          mkdir release
-          for variant in combined up down playpause; do
+          mkdir -p release
+          for variant in combined up down playpause mute next previous fastforward rewind stop play pause; do
             cp "app/build/outputs/apk/$variant/release/app-$variant-release.apk" release/
           done
       - name: Publish verified signed APKs
@@ -58,7 +61,7 @@ jobs:
             echo "::error::Release $tag already exists; refusing to replace existing APKs."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install the combined APK, or the separate Up, Down, and Play/Pause APKs. First migration from a debug APK requires uninstalling the previous app and reassigning the buttons."
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install the combined hub APK (which can also install or update any standalone add-on APK in-app), or download any standalone shortcut APK directly."
           gh release upload "$tag" release/*.apk
           release_id=$(gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
           gh api "repos/$GH_REPO/releases/$release_id" --jq '{assets: .assets}' > assets.json

@@ -8,17 +8,27 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal data class ReleaseAsset(
+    val name: String,
+    val downloadUrl: String,
+    val bytes: Long,
+    val sha256: String?
+)
+
 internal data class AppRelease(
     val version: StableReleaseVersion,
     val title: String,
     val notes: String,
     val publishedAt: String,
     val bytes: Long,
-    val sha256: String?
+    val sha256: String?,
+    val assets: Map<String, ReleaseAsset> = emptyMap()
 ) {
     val tag: String get() = "v$version"
     val releaseUrl: String get() = "${AppUpdateChecker.RELEASES_URL}/tag/$tag"
     val downloadUrl: String get() = "${AppUpdateChecker.RELEASES_URL}/download/$tag/${AppUpdateChecker.APK_ASSET_NAME}"
+
+    fun assetForFlavor(flavorId: String): ReleaseAsset? = assets[flavorId]
 }
 
 internal class UpdateRateLimited : IOException("GitHub API rate limit reached")
@@ -27,6 +37,21 @@ internal object AppUpdateChecker {
     private const val LATEST_API_URL = "https://api.github.com/repos/alroy214/MouseVolume/releases/latest"
     const val RELEASES_URL = "https://github.com/alroy214/MouseVolume/releases"
     const val APK_ASSET_NAME = "app-combined-release.apk"
+
+    private val knownFlavors = setOf(
+        "combined",
+        "up",
+        "down",
+        "playpause",
+        "mute",
+        "next",
+        "previous",
+        "fastforward",
+        "rewind",
+        "stop",
+        "play",
+        "pause"
+    )
 
     private const val TIMEOUT_MS = 8_000
     private const val MAX_REDIRECTS = 5
@@ -43,6 +68,31 @@ internal object AppUpdateChecker {
         } catch (_: UpdateRateLimited) {
             fetchViaWebRedirect()
         }
+    }
+
+    /**
+     * Resolves a standalone add-on APK from the latest official release.
+     * Uses cached/API asset metadata (with SHA-256) when available, and falls back
+     * to HTTPS HEAD probing when api.github.com is rate-limited.
+     */
+    fun resolveAddonAsset(
+        flavorId: String,
+        knownRelease: AppRelease?,
+        store: AppUpdateStore
+    ): Pair<StableReleaseVersion, ReleaseAsset>? {
+        val release = knownRelease ?: fetchLatestRelease(store)?.also(store::saveLatest) ?: return null
+        release.assetForFlavor(flavorId)?.let { return release.version to it }
+
+        val assetName = "app-$flavorId-release.apk"
+        val downloadUrl = "$RELEASES_URL/download/${release.tag}/$assetName"
+        val size = resolveHttpsContentLength(downloadUrl) ?: return null
+        if (!UpdateApkPolicy.validSize(size)) return null
+        return release.version to ReleaseAsset(
+            name = assetName,
+            downloadUrl = downloadUrl,
+            bytes = size,
+            sha256 = null
+        )
     }
 
     private fun fetchViaRestApi(store: AppUpdateStore): AppRelease? {
@@ -125,13 +175,15 @@ internal object AppUpdateChecker {
         val size = resolveHttpsContentLength(downloadUrl) ?: return null
         if (!UpdateApkPolicy.validSize(size)) return null
 
+        val combinedAsset = ReleaseAsset(APK_ASSET_NAME, downloadUrl, size, null)
         return AppRelease(
             version = version,
             title = "MouseVolume $version",
             notes = "",
             publishedAt = "",
             bytes = size,
-            sha256 = null
+            sha256 = null,
+            assets = mapOf("combined" to combinedAsset)
         )
     }
 
@@ -196,32 +248,43 @@ internal object AppUpdateChecker {
         val tag = release.optString("tag_name")
         if (!tag.startsWith("v")) return null
         val version = StableReleaseVersion.parse(tag) ?: return null
-        val candidate = AppRelease(
+        val rawAssets = release.optJSONArray("assets") ?: return null
+        val parsedAssets = parseAssets(rawAssets, tag)
+        val combined = parsedAssets["combined"] ?: return null
+        return AppRelease(
             version = version,
             title = release.optString("name").take(TITLE_LIMIT),
             notes = release.optString("body").take(NOTES_LIMIT),
             publishedAt = release.optString("published_at").take(DATE_LIMIT),
-            bytes = 0L,
-            sha256 = null
+            bytes = combined.bytes,
+            sha256 = combined.sha256,
+            assets = parsedAssets
         )
-        return release.optJSONArray("assets")?.let { matchingAsset(it, candidate) }
     }
 
-    private fun matchingAsset(assets: JSONArray, candidate: AppRelease): AppRelease? {
-        val expectedUrl = candidate.downloadUrl
-        val asset = (0 until assets.length()).asSequence()
-            .mapNotNull(assets::optJSONObject)
-            .firstOrNull { entry ->
-                entry.optString("name") == APK_ASSET_NAME &&
-                    entry.optString("browser_download_url") == expectedUrl &&
-                    entry.optString("state") == "uploaded" &&
-                    UpdateApkPolicy.validSize(entry.optLong("size"))
-            } ?: return null
+    private fun parseAssets(assets: JSONArray, tag: String): Map<String, ReleaseAsset> {
+        val result = linkedMapOf<String, ReleaseAsset>()
+        for (index in 0 until assets.length()) {
+            val entry = assets.optJSONObject(index) ?: continue
+            val name = entry.optString("name")
+            if (!name.startsWith("app-") || !name.endsWith("-release.apk")) continue
+            val flavor = name.removePrefix("app-").removeSuffix("-release.apk")
+            if (flavor !in knownFlavors) continue
 
-        val rawDigest = asset.optString("digest").takeUnless { it.isBlank() || it == "null" }
-        val sha = rawDigest?.let(UpdateApkPolicy::sha256)
-        if (rawDigest != null && sha == null) return null
-        return candidate.copy(bytes = asset.optLong("size"), sha256 = sha)
+            val expectedUrl = "$RELEASES_URL/download/$tag/$name"
+            val size = entry.optLong("size")
+            if (entry.optString("browser_download_url") != expectedUrl ||
+                entry.optString("state") != "uploaded" ||
+                !UpdateApkPolicy.validSize(size)
+            ) {
+                continue
+            }
+            val rawDigest = entry.optString("digest").takeUnless { it.isBlank() || it == "null" }
+            val sha = rawDigest?.let(UpdateApkPolicy::sha256)
+            if (rawDigest != null && sha == null) continue
+            result[flavor] = ReleaseAsset(name, expectedUrl, size, sha)
+        }
+        return result
     }
 }
 
@@ -232,14 +295,24 @@ internal class AppUpdateStore(context: Context) {
         val editor = prefs.edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis())
         if (release == null) {
             editor.remove(KEY_VERSION).remove(KEY_TITLE).remove(KEY_NOTES)
-                .remove(KEY_PUBLISHED).remove(KEY_BYTES).remove(KEY_SHA)
+                .remove(KEY_PUBLISHED).remove(KEY_BYTES).remove(KEY_SHA).remove(KEY_ASSETS)
         } else {
+            val assetsJson = JSONObject()
+            for ((flavor, asset) in release.assets) {
+                val obj = JSONObject()
+                    .put("name", asset.name)
+                    .put("url", asset.downloadUrl)
+                    .put("bytes", asset.bytes)
+                if (asset.sha256 != null) obj.put("sha256", asset.sha256)
+                assetsJson.put(flavor, obj)
+            }
             editor.putString(KEY_VERSION, release.version.toString())
                 .putString(KEY_TITLE, release.title)
                 .putString(KEY_NOTES, release.notes)
                 .putString(KEY_PUBLISHED, release.publishedAt)
                 .putLong(KEY_BYTES, release.bytes)
                 .putString(KEY_SHA, release.sha256)
+                .putString(KEY_ASSETS, assetsJson.toString())
         }
         editor.apply()
     }
@@ -249,14 +322,39 @@ internal class AppUpdateStore(context: Context) {
         val bytes = prefs.getLong(KEY_BYTES, 0L)
         if (!UpdateApkPolicy.validSize(bytes)) return null
         val sha = prefs.getString(KEY_SHA, null)?.takeIf { it.isNotBlank() }
+        val assets = parseStoredAssets(prefs.getString(KEY_ASSETS, null))
         return AppRelease(
             version = version,
             title = prefs.getString(KEY_TITLE, "").orEmpty(),
             notes = prefs.getString(KEY_NOTES, "").orEmpty(),
             publishedAt = prefs.getString(KEY_PUBLISHED, "").orEmpty(),
             bytes = bytes,
-            sha256 = sha
+            sha256 = sha,
+            assets = assets
         )
+    }
+
+    private fun parseStoredAssets(raw: String?): Map<String, ReleaseAsset> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val map = linkedMapOf<String, ReleaseAsset>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val flavor = keys.next()
+                val item = obj.optJSONObject(flavor) ?: continue
+                val name = item.optString("name")
+                val url = item.optString("url")
+                val size = item.optLong("bytes")
+                val digest = item.optString("sha256").takeIf { it.isNotBlank() }
+                if (name.isNotBlank() && url.isNotBlank() && UpdateApkPolicy.validSize(size)) {
+                    map[flavor] = ReleaseAsset(name, url, size, digest)
+                }
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     fun saveEtag(etag: String?) {
@@ -278,6 +376,7 @@ internal class AppUpdateStore(context: Context) {
         private const val KEY_PUBLISHED = "published"
         private const val KEY_BYTES = "bytes"
         private const val KEY_SHA = "sha256"
+        private const val KEY_ASSETS = "assets_json"
         private const val KEY_ETAG = "etag"
     }
 }

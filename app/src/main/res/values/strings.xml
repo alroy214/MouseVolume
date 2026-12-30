@@ -3,4 +3,12 @@
     <string name="volume_up" translatable="false">Volume Up</string>
     <string name="volume_down" translatable="false">Volume Down</string>
     <string name="play_pause" translatable="false">Play/Pause</string>
+    <string name="mute" translatable="false">Mute</string>
+    <string name="next_track" translatable="false">Next Track</string>
+    <string name="previous_track" translatable="false">Previous Track</string>
+    <string name="fast_forward" translatable="false">Fast Forward</string>
+    <string name="rewind" translatable="false">Rewind</string>
+    <string name="stop" translatable="false">Stop</string>
+    <string name="play" translatable="false">Play</string>
+    <string name="pause" translatable="false">Pause</string>
 </resources>

@@ -14,11 +14,21 @@
     <string name="hub_subtitle">גרסה %1$s · %2$d מתוך %3$d קיצורים פעילים</string>
     <string name="section_default_shortcuts">קיצורי ברירת מחדל</string>
     <string name="section_extra_shortcuts">קיצורי מדיה נוספים</string>
-    <string name="shortcuts_hint">קיצורים פעילים מופיעים במסך האפליקציות ובבורר כפתורי העכבר. הקש על שורה כדי לבדוק את הפעולה.</string>
-    <string name="action_test">בדיקה</string>
+    <string name="shortcuts_hint">אפשר להפעיל קיצורים מתוך Mouse Volume, או להתקין כל פעולה כתוסף עצמאי נפרד (מומלץ לקיצורי מקלדת כמו Cmd בסמסונג). הקש על שורה כדי לבדוק את הפעולה.</string>
     <string name="action_reset_defaults">איפוס לברירת מחדל</string>
     <string name="toast_shortcut_tested">הופעל: %1$s</string>
     <string name="toast_defaults_restored">הקיצורים אופסו לברירת המחדל</string>
+
+    <string name="addon_install">התקן כתוסף</string>
+    <string name="addon_installed">תוסף מותקן ✓</string>
+    <string name="addon_update">עדכן תוסף (v%1$s)</string>
+    <string name="addon_fetching">מאתר תוסף…</string>
+    <string name="addon_downloading">מוריד %1$d%%…</string>
+    <string name="addon_verifying">מאמת חתימה…</string>
+    <string name="addon_not_published">התוסף עבור %1$s עדיין לא קיים ברליס האחרון.</string>
+    <string name="addon_download_failed">הורדת התוסף %1$s נכשלה. נסה שוב.</string>
+    <string name="addon_signature_mismatch">התוסף %1$s נדחה: חתימה או שם חבילה לא תואמים.</string>
+    <string name="addon_busy">המתן לסיום ההורדה הפעילה לפני התחלת הורדה נוספת.</string>
 
     <string name="updates_title">עדכוני אפליקציה</string>
     <string name="updates_installed">גרסה מותקנת: v%1$s</string>
@@ -36,7 +46,7 @@
     <string name="updates_install_button">התקן עדכון</string>
     <string name="updates_download_failed">ההורדה או האימות נכשלו. נסה שוב.</string>
     <string name="updates_signature_mismatch">העדכון נדחה: חתימת ה-APK או הגרסה לא תואמות.</string>
-    <string name="updates_install_permission">אשר התקנת עדכונים מ-Mouse Volume ולאחר מכן לחץ שוב על התקן עדכון.</string>
+    <string name="updates_install_permission">אשר התקנת אפליקציות מ-Mouse Volume ולאחר מכן לחץ שוב.</string>
     <string name="updates_install_unavailable">מתקין החבילות של אנדרואיד אינו זמין במכשיר זה.</string>
     <string name="updates_open_releases">GitHub Releases</string>
     <string name="action_cancel">ביטול</string>
