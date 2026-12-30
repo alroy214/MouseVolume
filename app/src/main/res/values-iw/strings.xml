@@ -1,0 +1,6 @@
+<resources>
+    <string name="keybind_badge">מצב שיוך מקש זמני (APP1–APP3)</string>
+    <string name="keybind_instructions">1. ודא שחלון זה ממוקד, והחזק Fn + APP1 / APP2 / APP3 למשך 3 שניות כדי לשייך את %1$s.\n2. לאחר שסמסונג שומרת את הקיצור, לחץ על "סגור" למטה או כבה את השיוך מתוך Mouse Volume.</string>
+    <string name="keybind_note">לאחר הסגירה, לחיצה על המקש תפעיל את הפעולה בשקט ברקע ללא פתיחת חלון.</string>
+    <string name="keybind_done">סיום וסגירה</string>
+</resources>

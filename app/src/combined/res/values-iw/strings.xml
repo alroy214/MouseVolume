@@ -33,6 +33,10 @@
     <string name="addon_updating_batch">מעדכן תוספים (%1$d/%2$d): %3$s</string>
     <string name="addon_batch_done">עודכנו %1$d תוספים</string>
     <string name="addon_batch_stopped">העדכון המרוכז הופסק</string>
+    <string name="addon_bind_key">שיוך מקש</string>
+    <string name="addon_bind_key_close">כבה שיוך</string>
+    <string name="addon_bind_key_closed">מצב שיוך נסגר עבור %1$s</string>
+    <string name="addon_bind_key_update_required">יש לעדכן את התוסף קודם כדי להשתמש בשיוך מקש.</string>
 
     <string name="updates_title">עדכוני אפליקציה</string>
     <string name="updates_installed">גרסה מותקנת: v%1$s</string>

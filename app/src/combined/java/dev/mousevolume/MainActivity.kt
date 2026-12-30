@@ -1,8 +1,13 @@
 package dev.mousevolume
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -89,7 +94,22 @@ class MainActivity : Activity() {
 
     private val switchByMode = linkedMapOf<ShortcutMode, Switch>()
     private val addonButtonByMode = linkedMapOf<ShortcutMode, TextView>()
+    private val bindKeyButtonByMode = linkedMapOf<ShortcutMode, TextView>()
     private var suppressSwitchCallbacks = false
+
+    private var activeBindMode: ShortcutMode? = null
+    private var lastBindNonce: Long = 0L
+    private var bindClosedReceiverRegistered: Boolean = false
+    private val bindClosedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != KeyBindActivity.ACTION_BIND_KEY_CLOSED) return
+            val closedPackage = intent.getStringExtra(KeyBindActivity.EXTRA_ADDON_PACKAGE)
+            if (closedPackage != null && activeBindMode?.addonPackageName == closedPackage) {
+                activeBindMode = null
+                refreshAddonButtons()
+            }
+        }
+    }
 
     private var phase: UpdatePhase = UpdatePhase.IDLE
     private var latestRelease: AppRelease? = null
@@ -117,6 +137,7 @@ class MainActivity : Activity() {
 
         UpdateApkFiles.discardStale(this)
         restoreCachedUpdateState()
+        registerBindClosedReceiver()
 
         setContentView(buildContentView())
         refreshShortcutStates()
@@ -170,9 +191,32 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        unregisterBindClosedReceiver()
         downloadCancelled.set(true)
         executor.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun registerBindClosedReceiver() {
+        if (bindClosedReceiverRegistered) return
+        val filter = IntentFilter(KeyBindActivity.ACTION_BIND_KEY_CLOSED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(bindClosedReceiver, filter, RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(bindClosedReceiver, filter)
+        }
+        bindClosedReceiverRegistered = true
+    }
+
+    private fun unregisterBindClosedReceiver() {
+        if (!bindClosedReceiverRegistered) return
+        bindClosedReceiverRegistered = false
+        try {
+            unregisterReceiver(bindClosedReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Already unregistered.
+        }
     }
 
     private fun resolvePalette(): Palette {
@@ -504,19 +548,48 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, 0)
         }
 
+        val pillRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+
         val addonPill = TextView(this).apply {
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(9), dp(4), dp(9), dp(4))
+            maxLines = 1
             isClickable = true
             isFocusable = true
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
+            )
             setOnClickListener { onAddonPillClick(mode) }
         }
         addonButtonByMode[mode] = addonPill
+
+        val bindKeyPill = TextView(this).apply {
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(9), dp(4), dp(9), dp(4))
+            maxLines = 1
+            isClickable = true
+            isFocusable = true
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(6) }
+            setOnClickListener { onBindKeyPillClick(mode) }
+        }
+        bindKeyButtonByMode[mode] = bindKeyPill
+
+        pillRow.addView(addonPill)
+        pillRow.addView(bindKeyPill)
 
         val toggle = Switch(this).apply {
             contentDescription = getString(mode.labelRes)
@@ -531,7 +604,7 @@ class MainActivity : Activity() {
 
         textCol.addView(title)
         textCol.addView(desc)
-        textCol.addView(addonPill)
+        textCol.addView(pillRow)
         row.addView(icon)
         row.addView(textCol)
         row.addView(toggle)
@@ -637,6 +710,23 @@ class MainActivity : Activity() {
     private fun refreshAddonButtons() {
         val release = latestRelease
         for ((mode, pill) in addonButtonByMode) {
+            val bindPill = bindKeyButtonByMode[mode]
+            val installed = mode.installedAddonIdentity(this)
+
+            if (installed == null) {
+                if (activeBindMode == mode) activeBindMode = null
+                bindPill?.visibility = View.GONE
+            } else if (bindPill != null) {
+                bindPill.visibility = View.VISIBLE
+                if (activeBindMode == mode) {
+                    stylePill(bindPill, palette.accent, palette.accentText)
+                    bindPill.text = getString(R.string.addon_bind_key_close)
+                } else {
+                    stylePill(bindPill, palette.secondaryButtonBg, palette.secondaryButtonText)
+                    bindPill.text = getString(R.string.addon_bind_key)
+                }
+            }
+
             if (activeAddonMode == mode && addonPhase != AddonPhase.IDLE) {
                 pill.isEnabled = false
                 stylePill(pill, palette.secondaryButtonBg, palette.secondaryText)
@@ -650,7 +740,6 @@ class MainActivity : Activity() {
             }
 
             pill.isEnabled = true
-            val installed = mode.installedAddonIdentity(this)
             val hasUpdate = isAddonOutdated(mode, release)
 
             when {
@@ -667,6 +756,62 @@ class MainActivity : Activity() {
                     pill.text = getString(R.string.addon_install)
                 }
             }
+        }
+    }
+
+    private fun onBindKeyPillClick(mode: ShortcutMode) {
+        if (activeBindMode == mode) {
+            closeBindMode(mode, showToast = true)
+            return
+        }
+        activeBindMode?.let { previous ->
+            closeBindMode(previous, showToast = false)
+        }
+
+        lastBindNonce = maxOf(System.currentTimeMillis(), lastBindNonce + 1L)
+        val bindIntent = Intent(KeyBindActivity.ACTION_BIND_KEY).apply {
+            component = ComponentName(mode.addonPackageName, KeyBindActivity::class.java.name)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            putExtra(KeyBindActivity.EXTRA_BIND_NONCE, lastBindNonce)
+        }
+        if (packageManager.resolveActivity(bindIntent, 0) == null) {
+            Toast.makeText(this, R.string.addon_bind_key_update_required, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val options = ActivityOptions.makeBasic()
+                    .setShareIdentityEnabled(true)
+                    .toBundle()
+                startActivity(bindIntent, options)
+            } else {
+                startActivity(bindIntent)
+            }
+            activeBindMode = mode
+            refreshAddonButtons()
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.addon_bind_key_update_required, Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, R.string.addon_bind_key_update_required, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun closeBindMode(mode: ShortcutMode, showToast: Boolean) {
+        sendBroadcast(
+            Intent(KeyBindActivity.ACTION_CLOSE_BIND_KEY)
+                .setPackage(mode.addonPackageName)
+        )
+        if (activeBindMode == mode) {
+            activeBindMode = null
+        }
+        refreshAddonButtons()
+        if (showToast) {
+            Toast.makeText(
+                this,
+                getString(R.string.addon_bind_key_closed, getString(mode.labelRes)),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 

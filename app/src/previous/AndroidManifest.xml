@@ -11,5 +11,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name="dev.mousevolume.KeyBindActivity"
+            android:exported="true"
+            android:theme="@style/Theme.KeyBind"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.bind" />
     </application>
 </manifest>

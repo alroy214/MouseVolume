@@ -33,6 +33,10 @@
     <string name="addon_updating_batch">Updating add-ons (%1$d/%2$d): %3$s</string>
     <string name="addon_batch_done">Updated %1$d add-on(s)</string>
     <string name="addon_batch_stopped">Add-on batch update stopped</string>
+    <string name="addon_bind_key">Bind key</string>
+    <string name="addon_bind_key_close">Close bind</string>
+    <string name="addon_bind_key_closed">Closed key-bind window for %1$s</string>
+    <string name="addon_bind_key_update_required">Update this add-on first to use key binding.</string>
 
     <string name="updates_title">App updates</string>
     <string name="updates_installed">Installed version: v%1$s</string>
