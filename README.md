@@ -51,8 +51,13 @@ Install the combined APK, open **Mouse Volume** to toggle shortcuts or tap **Ins
 Use your device’s app-shortcut picker, if it has one. For example, on supported Samsung devices:
 - **Mouse buttons:** **Settings → General management → Mouse and trackpad → Additional button 1/2 → Open app**
 - **Keyboard shortcuts (`Cmd + ...`):** **Settings → General management → Physical keyboard → App shortcuts**
+- **Samsung Book Cover Keyboard favorite app keys (`Fn + APP1 / APP2 / APP3`, including DeX):**
+  1. Open **Mouse Volume** and install the desired shortcut as a standalone add-on (**Install add-on**).
+  2. Tap **Bind key** next to that installed add-on to open its temporary foreground binding window.
+  3. While that window is focused, press and hold **Fn + APP1 / APP2 / APP3** for ~3 seconds until Samsung saves the shortcut.
+  4. Tap **Done & close** (or **Close bind** in **Mouse Volume**). From then on, pressing the key triggers the action silently in the background with no window or flash.
 
-If a picker only lets you select one entry per app package (such as Samsung `Cmd + ...` shortcuts), open **Mouse Volume** and tap **Install add-on** on the specific shortcuts you want — each add-on installs as its own lightweight package (`dev.mousevolume.<mode>`) with no UI window.
+If a picker only lets you select one entry per app package (such as Samsung `Cmd + ...` or `APP1`–`APP3` shortcuts), open **Mouse Volume** and tap **Install add-on** on the specific shortcuts you want — each add-on installs as its own lightweight package (`dev.mousevolume.<mode>`) with no UI window during normal execution.
 
 </details>
 
@@ -60,9 +65,10 @@ If a picker only lets you select one entry per app package (such as Samsung `Cmd
 
 - **System integration:** one-shot `Theme.NoDisplay` activities call `AudioManager.adjustStreamVolume` (for Volume Up, Volume Down, and Mute) and `AudioManager.dispatchMediaKeyEvent` (for Play/Pause, Next, Previous, Fast Forward, Rewind, Stop, Play, and Pause).
 - **Lifecycle:** every shortcut activity finishes immediately in `onCreate`; saved-instance-state handling avoids repeating the action on recreation.
+- **Temporary key-bind mode (standalone add-ons):** each standalone add-on includes a non-launcher `KeyBindActivity` (off by default, hidden from launchers and Recents) that only opens its binding screen when invoked from `Mouse Volume` with a fresh one-shot nonce (plus caller identity check on Android 14+), and closes cleanly on demand or via **Close bind**. If invoked directly without a fresh bind request, it silently dispatches the add-on's audio action and finishes immediately.
 - **Toggleable modes (`combined`):** `MainActivity` toggles each shortcut's launcher component via `PackageManager.setComponentEnabledSetting` so disabled shortcuts stay hidden from launchers and button pickers.
-- **In-app updates & standalone add-ons (`combined`):** single-channel check against official `alroy214/MouseVolume` GitHub Releases (with ETag caching and automatic `github.com/releases/latest` fallback on shared-IP rate limits), verifying exact byte size, SHA-256 digest when present, expected package name, and matching RSA signing certificate before handing off to Android's package installer via a private read-only `ContentProvider`.
-- **Packaging:** 12 product flavors (`combined`, `up`, `down`, `playpause`, `mute`, `next`, `previous`, `fastforward`, `rewind`, `stop`, `play`, `pause`). Standalone APKs declare only `MODIFY_AUDIO_SETTINGS`; `combined` additionally declares `INTERNET`, `REQUEST_INSTALL_PACKAGES`, and `<queries>` for the 11 add-on package IDs.
+- **In-app updates & standalone add-ons (`combined`):** single-channel check against official `alroy214/MouseVolume` GitHub Releases (with ETag caching and automatic `github.com/releases/latest` fallback on shared-IP rate limits), supporting one-tap add-on installs and sequential **Update all add-ons**, verifying exact byte size, SHA-256 digest when present, expected package name, and matching RSA signing certificate before handing off to Android's package installer via a private read-only `ContentProvider`.
+- **Packaging:** 12 product flavors (`combined`, `up`, `down`, `playpause`, `mute`, `next`, `previous`, `fastforward`, `rewind`, `stop`, `play`, `pause`) published with versioned APK names (`MouseVolume-<flavor>-v<version>.apk`). Standalone APKs declare only `MODIFY_AUDIO_SETTINGS`; `combined` additionally declares `INTERNET`, `REQUEST_INSTALL_PACKAGES`, and `<queries>` for the 11 add-on package IDs.
 
 ## Build
 
