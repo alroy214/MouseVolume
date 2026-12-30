@@ -43,10 +43,13 @@ jobs:
       - name: Stage release APKs
         run: |
           set -euo pipefail
+          version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"/\1/p' app/build.gradle.kts)
           mkdir -p release
           for variant in combined up down playpause mute next previous fastforward rewind stop play pause; do
-            cp "app/build/outputs/apk/$variant/release/app-$variant-release.apk" release/
+            cp "app/build/outputs/apk/$variant/release/app-$variant-release.apk" "release/MouseVolume-$variant-v$version.apk"
           done
+          # Compatibility alias for pre-1.2.2 in-app updaters and /releases/latest/download/app-combined-release.apk.
+          cp "release/MouseVolume-combined-v$version.apk" "release/app-combined-release.apk"
       - name: Publish verified signed APKs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,9 +64,9 @@ jobs:
             echo "::error::Release $tag already exists; refusing to replace existing APKs."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install the combined hub APK (which can also install or update any standalone add-on APK in-app), or download any standalone shortcut APK directly."
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MouseVolume $version" --draft --notes "Non-debuggable release APKs signed with the dedicated MouseVolume signing key. Install \`MouseVolume-combined-v$version.apk\` (which can also install or update any standalone add-on APK in-app), or download any standalone \`MouseVolume-<mode>-v$version.apk\` directly."
           gh release upload "$tag" release/*.apk
           release_id=$(gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
           gh api "repos/$GH_REPO/releases/$release_id" --jq '{assets: .assets}' > assets.json
-          python3 .github/scripts/verify-release-assets.py assets.json release release
+          python3 .github/scripts/verify-release-assets.py assets.json release release --with-legacy-combined
           gh release edit "$tag" --draft=false --prerelease=false --latest

@@ -28,6 +28,7 @@ internal object UpdateApkFiles {
     private const val KEY_VERSION = "verified_version"
     private const val KEY_INSTALLED_CODE = "installed_version_code"
     private const val KEY_VERIFIED_AT = "verified_at"
+    private const val KEY_HUB_DISPLAY_NAME = "hub_display_name"
     private const val KEY_ADDON_DISPLAY_NAME = "addon_display_name"
     private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
 
@@ -57,15 +58,22 @@ internal object UpdateApkFiles {
             apk.length() > 0L
     }
 
-    fun markVerified(context: Context, version: StableReleaseVersion) {
+    fun markVerified(context: Context, version: StableReleaseVersion, displayName: String) {
         val currentCode = UpdateApkPolicy.installedIdentity(context).versionCode
         context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_VERSION, version.toString())
             .putLong(KEY_INSTALLED_CODE, currentCode)
             .putLong(KEY_VERIFIED_AT, System.currentTimeMillis())
+            .putString(KEY_HUB_DISPLAY_NAME, displayName)
             .apply()
     }
+
+    fun hubDisplayName(context: Context): String =
+        context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_HUB_DISPLAY_NAME, AppUpdateChecker.LEGACY_COMBINED_ASSET_NAME)
+            .orEmpty()
+            .ifBlank { AppUpdateChecker.LEGACY_COMBINED_ASSET_NAME }
 
     fun setAddonDisplayName(context: Context, fileName: String) {
         context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
@@ -145,7 +153,7 @@ internal object AppUpdateDownloader {
             }
 
             promote(staging, verified)
-            UpdateApkFiles.markVerified(context, release.version)
+            UpdateApkFiles.markVerified(context, release.version, release.combinedAssetName)
         } catch (t: Throwable) {
             staging.delete()
             throw t
@@ -292,7 +300,7 @@ class UpdateApkProvider : ContentProvider() {
         val file = resolveVerifiedFile(uri)
         val displayName = when (uri.path) {
             "/${UpdateApkFiles.ADDON_FILE_NAME}" -> UpdateApkFiles.addonDisplayName(ctx)
-            else -> AppUpdateChecker.APK_ASSET_NAME
+            else -> UpdateApkFiles.hubDisplayName(ctx)
         }
         val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         val cursor = MatrixCursor(cols, 1)
