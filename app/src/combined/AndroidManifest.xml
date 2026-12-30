@@ -53,8 +53,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Additional shortcuts (disabled by default; toggleable in MainActivity) -->
         <activity android:name="dev.mousevolume.PlayPauseActivity"
-            android:exported="true" android:enabled="true"
+            android:exported="true" android:enabled="false"
             android:label="@string/play_pause" android:icon="@mipmap/ic_play_pause"
             android:excludeFromRecents="true" android:noHistory="true"
             android:taskAffinity="${applicationId}.playpause">
@@ -63,8 +65,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Additional shortcuts (disabled by default; toggleable in MainActivity) -->
         <activity android:name="dev.mousevolume.MuteActivity"
             android:exported="true" android:enabled="false"
             android:label="@string/mute" android:icon="@mipmap/ic_mute"

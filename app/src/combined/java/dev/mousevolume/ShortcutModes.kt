@@ -91,19 +91,19 @@ internal object ShortcutModes {
             iconRes = R.mipmap.ic_volume_down,
             defaultEnabled = true,
             action = volumeAction(AudioManager.ADJUST_LOWER)
-        ),
+        )
+    )
+
+    val extras: List<ShortcutMode> = listOf(
         ShortcutMode(
             id = "playpause",
             activityClass = PlayPauseActivity::class.java,
             labelRes = R.string.play_pause,
             descriptionRes = R.string.desc_play_pause,
             iconRes = R.mipmap.ic_play_pause,
-            defaultEnabled = true,
+            defaultEnabled = false,
             action = mediaKeyAction(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-        )
-    )
-
-    val extras: List<ShortcutMode> = listOf(
+        ),
         ShortcutMode(
             id = "mute",
             activityClass = MuteActivity::class.java,

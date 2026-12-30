@@ -19,19 +19,20 @@ Each shortcut closes immediately after adjusting volume or dispatching a media k
 
 | Download | What it installs |
 | --- | --- |
-| **[Combined · recommended](https://github.com/alroy214/MouseVolume/releases/latest/download/app-combined-release.apk)** | Settings hub (`Mouse Volume`), **3 default shortcuts** (Volume Up, Volume Down, Play/Pause), **8 optional media shortcuts** (disabled by default, toggleable in-app), and a single-channel GitHub Releases updater. |
+| **[Combined · recommended](https://github.com/alroy214/MouseVolume/releases/latest/download/app-combined-release.apk)** | Settings hub (`Mouse Volume`), **2 default shortcuts** (Volume Up, Volume Down), **9 optional media shortcuts** (disabled by default, including Play/Pause, toggleable in-app), and a single-channel GitHub Releases updater. |
 | [Volume Up](https://github.com/alroy214/MouseVolume/releases/latest/download/app-up-release.apk) · [Volume Down](https://github.com/alroy214/MouseVolume/releases/latest/download/app-down-release.apk) · [Play/Pause](https://github.com/alroy214/MouseVolume/releases/latest/download/app-playpause-release.apk) | Ultra-minimal standalone apps (no UI, no internet permission), useful when a shortcut picker only shows one entry per app. |
 
 Install the combined APK, open **Mouse Volume** to toggle whichever shortcuts you want visible, or tap any shortcut icon directly. If you previously installed a debug-signed build, uninstall it before installing the signed release. Existing shortcut assignments may need to be set again.
 
 ## Shortcuts in Combined
 
-- **Enabled by default:** Volume Up, Volume Down, Play/Pause
-- **Optional (disabled by default — enable anytime in the Mouse Volume app):** Mute, Next Track, Previous Track, Fast Forward, Rewind, Stop, Play, Pause
+- **Enabled by default:** Volume Up, Volume Down
+- **Optional (disabled by default — enable anytime in the Mouse Volume app):** Play/Pause, Mute, Next Track, Previous Track, Fast Forward, Rewind, Stop, Play, Pause
 
 <div align="center">
 <table>
   <tr>
+    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="52" height="52" alt=""><br>Play/Pause</td>
     <td align="center"><img src="./app/src/combined/res/mipmap-xxhdpi/ic_mute.png" width="52" height="52" alt=""><br>Mute</td>
     <td align="center"><img src="./app/src/combined/res/mipmap-xxhdpi/ic_next.png" width="52" height="52" alt=""><br>Next</td>
     <td align="center"><img src="./app/src/combined/res/mipmap-xxhdpi/ic_previous.png" width="52" height="52" alt=""><br>Previous</td>
