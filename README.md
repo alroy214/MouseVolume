@@ -3,10 +3,10 @@
 <div align="center">
 <table>
   <tr>
-    <td align="center"><img src="./app/src/combined/res/mipmap-xxhdpi/ic_app.png" width="64" height="64" alt=""><br><strong>Mouse Volume</strong></td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_up.png" width="64" height="64" alt=""><br><strong>Volume Up</strong></td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_down.png" width="64" height="64" alt=""><br><strong>Volume Down</strong></td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="64" height="64" alt=""><br><strong>Play/Pause</strong></td>
+    <td align="center" width="104"><img src="./app/src/combined/res/mipmap-xxhdpi/ic_app.png" width="56" height="56" alt="Mouse Volume"><br><strong>Mouse Volume</strong></td>
+    <td align="center" width="104"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_up.png" width="56" height="56" alt="Volume Up"><br><strong>Volume Up</strong></td>
+    <td align="center" width="104"><img src="./app/src/main/res/mipmap-xxhdpi/ic_volume_down.png" width="56" height="56" alt="Volume Down"><br><strong>Volume Down</strong></td>
+    <td align="center" width="104"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="56" height="56" alt="Play/Pause"><br><strong>Play/Pause</strong></td>
   </tr>
 </table>
 </div>
@@ -32,15 +32,19 @@ Install the combined APK, open **Mouse Volume** to toggle shortcuts or tap **Ins
 <div align="center">
 <table>
   <tr>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="52" height="52" alt=""><br>Play/Pause</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_mute.png" width="52" height="52" alt=""><br>Mute</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_next.png" width="52" height="52" alt=""><br>Next</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_previous.png" width="52" height="52" alt=""><br>Previous</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_fast_forward.png" width="52" height="52" alt=""><br>Fast Forward</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_rewind.png" width="52" height="52" alt=""><br>Rewind</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_stop.png" width="52" height="52" alt=""><br>Stop</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play.png" width="52" height="52" alt=""><br>Play</td>
-    <td align="center"><img src="./app/src/main/res/mipmap-xxhdpi/ic_pause.png" width="52" height="52" alt=""><br>Pause</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play_pause.png" width="56" height="56" alt="Play/Pause"><br>Play/Pause</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_mute.png" width="56" height="56" alt="Mute"><br>Mute</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_next.png" width="56" height="56" alt="Next"><br>Next</td>
+  </tr>
+  <tr>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_previous.png" width="56" height="56" alt="Previous"><br>Previous</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_fast_forward.png" width="56" height="56" alt="Fast Forward"><br>Fast Forward</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_rewind.png" width="56" height="56" alt="Rewind"><br>Rewind</td>
+  </tr>
+  <tr>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_stop.png" width="56" height="56" alt="Stop"><br>Stop</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_play.png" width="56" height="56" alt="Play"><br>Play</td>
+    <td align="center" width="112"><img src="./app/src/main/res/mipmap-xxhdpi/ic_pause.png" width="56" height="56" alt="Pause"><br>Pause</td>
   </tr>
 </table>
 </div>
