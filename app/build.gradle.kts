@@ -9,8 +9,8 @@ android {
         applicationId = "dev.mousevolume"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 5
+        versionName = "1.1.1"
     }
     val releaseStore = System.getenv("MOUSEVOLUME_KEYSTORE_PATH")
     signingConfigs {
@@ -34,6 +34,7 @@ android {
         create("combined") { dimension = "mode" }
         create("up") { dimension = "mode"; applicationIdSuffix = ".up" }
         create("down") { dimension = "mode"; applicationIdSuffix = ".down" }
+        create("playpause") { dimension = "mode"; applicationIdSuffix = ".playpause" }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

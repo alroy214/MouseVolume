@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/play_pause" android:icon="@mipmap/ic_play_pause"
+        tools:replace="android:label,android:icon">
+        <activity android:name="dev.mousevolume.PlayPauseActivity"
+            android:exported="true" android:label="@string/play_pause" android:icon="@mipmap/ic_play_pause"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="${applicationId}.playpause">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

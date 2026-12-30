@@ -1,4 +1,4 @@
-name: Build debug APKs
+name: Build APKs
 on:
   push:
     branches: [main]
@@ -6,12 +6,18 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+concurrency:
+  group: mousevolume-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,12 +31,125 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build all three debug variants
-        run: gradle --no-daemon :app:assembleCombinedDebug :app:assembleUpDebug :app:assembleDownDebug :app:lintCombinedDebug :app:lintUpDebug :app:lintDownDebug
-      - name: Verify APK signatures and manifests
-        run: python3 .github/scripts/verify-apks.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MouseVolume-debug-apks
-          path: app/build/outputs/apk/*/debug/*.apk
-          if-no-files-found: error
+      - name: Build and verify signed release APKs
+        id: signed
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          KEYSTORE_B64: ${{ secrets.MOUSEVOLUME_KEYSTORE_BASE64 }}
+          MOUSEVOLUME_KEYSTORE_PASSWORD: ${{ secrets.MOUSEVOLUME_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$MOUSEVOLUME_KEYSTORE_PASSWORD" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          export MOUSEVOLUME_KEYSTORE_PATH="$RUNNER_TEMP/mousevolume-signing.p12"
+          trap 'rm -f "$MOUSEVOLUME_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$MOUSEVOLUME_KEYSTORE_PATH"
+          unset KEYSTORE_B64
+          gradle --no-daemon \
+            :app:assembleCombinedRelease :app:assembleUpRelease :app:assembleDownRelease :app:assemblePlaypauseRelease \
+            :app:lintCombinedRelease :app:lintUpRelease :app:lintDownRelease :app:lintPlaypauseRelease
+          python3 .github/scripts/verify-apks.py release
+          mkdir -p dist
+          for variant in combined up down playpause; do
+            cp "app/build/outputs/apk/$variant/release/app-$variant-release.apk" dist/
+          done
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Build and verify debug APKs (fork fallback)
+        if: steps.signed.outputs.signed != 'true'
+        run: |
+          gradle --no-daemon \
+            :app:assembleCombinedDebug :app:assembleUpDebug :app:assembleDownDebug :app:assemblePlaypauseDebug \
+            :app:lintCombinedDebug :app:lintUpDebug :app:lintDownDebug :app:lintPlaypauseDebug
+          python3 .github/scripts/verify-apks.py debug
+      - name: Publish direct signed preview APKs (no ZIP)
+        if: steps.signed.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"/\1/p' app/build.gradle.kts)
+          target_sha="${PR_HEAD_SHA:-$COMMIT_SHA}"
+          short_sha="${target_sha:0:7}"
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
+            tag="preview-pr-$PR_NUMBER"
+            title="MouseVolume $version preview (PR #$PR_NUMBER)"
+          else
+            tag="preview-latest"
+            title="MouseVolume $version preview (latest build)"
+          fi
+
+          base_url="https://github.com/$GH_REPO/releases/download/$tag"
+          notes=$(cat <<EOF
+          Signed preview APKs built from \`$short_sha\` ([workflow run]($RUN_URL)) with the permanent MouseVolume signing key (in-place update compatible).
+
+          | Variant | Direct APK |
+          | --- | --- |
+          | **Combined** | [app-combined-release.apk]($base_url/app-combined-release.apk) |
+          | Volume Up | [app-up-release.apk]($base_url/app-up-release.apk) |
+          | Volume Down | [app-down-release.apk]($base_url/app-down-release.apk) |
+          | Play/Pause | [app-playpause-release.apk]($base_url/app-playpause-release.apk) |
+
+          Pre-release preview build. Does not replace official \`vX.Y.Z\` Latest releases.
+          EOF
+          )
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$target_sha" -F force=true >/dev/null 2>&1 || true
+            gh release edit "$tag" --target "$target_sha" --title "$title" --notes "$notes" --prerelease --latest=false
+            gh release upload "$tag" dist/*.apk --clobber
+          else
+            gh release create "$tag" dist/*.apk --target "$target_sha" --title "$title" --notes "$notes" --prerelease --latest=false
+          fi
+
+          gh api "repos/$GH_REPO/releases/tags/$tag" --jq '{assets: .assets}' > assets.json
+          python3 .github/scripts/verify-release-assets.py assets.json dist release
+
+          {
+            echo "### Direct signed preview APK downloads (\`$short_sha\`)"
+            echo ""
+            echo "| Variant | Direct APK |"
+            echo "| --- | --- |"
+            echo "| **Combined** | [app-combined-release.apk]($base_url/app-combined-release.apk) |"
+            echo "| Volume Up | [app-up-release.apk]($base_url/app-up-release.apk) |"
+            echo "| Volume Down | [app-down-release.apk]($base_url/app-down-release.apk) |"
+            echo "| Play/Pause | [app-playpause-release.apk]($base_url/app-playpause-release.apk) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
+            marker="<!-- mousevolume-preview-apks -->"
+            body=$(cat <<EOF
+          $marker
+          ### Direct signed APKs (\`$short_sha\`)
+
+          Signed with the permanent MouseVolume key (updates in-place over installed signed releases).
+
+          | Variant | Download |
+          | --- | --- |
+          | **Combined** | [app-combined-release.apk]($base_url/app-combined-release.apk) |
+          | Volume Up | [app-up-release.apk]($base_url/app-up-release.apk) |
+          | Volume Down | [app-down-release.apk]($base_url/app-down-release.apk) |
+          | Play/Pause | [app-playpause-release.apk]($base_url/app-playpause-release.apk) |
+
+          Built by [workflow run]($RUN_URL) · [Release page](https://github.com/$GH_REPO/releases/tag/$tag)
+          EOF
+          )
+            existing_id=$(gh api --paginate "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
+              --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n 1 || true)
+            if [ -n "$existing_id" ]; then
+              gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing_id" -f body="$body" >/dev/null
+            else
+              gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" -f body="$body" >/dev/null
+            fi
+          fi
